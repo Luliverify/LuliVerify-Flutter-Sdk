@@ -33,6 +33,9 @@ Environment: Flutter 3.47.0, Dart 3.13.0, macOS/Xcode 27.2 and Android SDK 36.1.
 | Example `flutter test` | 1 passed |
 | Android example `flutter build apk --debug` | Passed |
 | iOS example simulator build, foreground-location flag | Passed |
+| Signed iPhone device build/install/launch | Passed |
+| Physical iPhone front-camera capture/retake/accept | User confirmed pass; non-empty capture diagnostic confirmed |
+| Physical iPhone foreground GPS permission and fix | User confirmed pass; valid-fix diagnostic confirmed |
 | Current backend fixture regeneration | 34 snapshots, byte-identical |
 | Current scalar contract render matrix | All 34 variants render |
 | Rendered business, liveness and large-text screens | Inspected; scrolling/select interaction tested |
@@ -46,18 +49,29 @@ branding and location denial/cancellation/timeout. The fixture generator imports
 pure backend contract functions: it does not load .env, bootstrap the server,
 connect to MongoDB or call a provider. All new fixture identifiers are synthetic.
 
-Package validation uses `dart pub publish --dry-run` only. This repository push
-is not a pub.dev publication. The pre-commit dry run reported the expected dirty
-working tree warning and a development-version increment hint; repeat from the
-clean release commit before publishing.
+Package preflight from the clean implementation commit passed with zero warnings
+and one development-version increment hint. Publication is a separate command;
+record its confirmed outcome in the release record.
 
 ## Acceptance boundaries
 
 No paid API requests or live identity checks were made. Passing a provider contract
-fixture does not prove account entitlement or provider availability. Physical-device
-camera/GPS permission behavior, interruption and signed App/Universal Links still
-need device acceptance using the merchant's actual configuration. An unsigned iOS
-simulator build does not prove production signing or App Store acceptance.
+fixture does not prove account entitlement or provider availability.
+
+Physical-device checks used an iPhone 16 Pro Max on iOS 27.2.1 with a signed,
+local-only harness invoking the SDK's actual front-camera route and foreground
+location adapter. The user confirmed capture/retake/accept and GPS passed; runtime
+diagnostics independently confirmed a non-empty capture and a valid foreground
+location fix. No photos or coordinates were uploaded or retained in the repository.
+The harness is isolated from the shipped package/example. Audio recording is off.
+
+Camera/GPS denial, permanent denial and cancellation have automated coverage;
+the full physical denial/settings/interruption matrix was not independently run.
+Browser-to-app return remains **not tested on device**: the user confirmed no
+registered HTTPS return URL or Apple Universal Links configuration exists for the
+example. Origin/return-link logic has automated tests; this is not proof of actual
+OS domain association. Each merchant must configure and test its signed app/domain.
+These checks do not establish live provider success or App Store acceptance.
 
 Real native liveness and OTP delivery remain unavailable without their real
 integrations. Simulation is never a fallback for an unexpected provider failure.

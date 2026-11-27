@@ -58,23 +58,21 @@ and signing secrets out of the app and its configuration files.
 
 ## Install
 
-This branch contains development version **0.2.0-dev.1**. Publishing to pub.dev is
-separate from pushing this repository. Until that version is published, test using
-a local path dependency or a reviewed Git commit. The previously documented
-pub.dev development version remains installable separately:
-
-Install the earlier pub.dev version (it does not include the updates below):
+Install development version **0.2.0-dev.1**:
 
 ```sh
-flutter pub add luliverify_flutter:^0.1.0-dev.1
+flutter pub add luliverify_flutter:^0.2.0-dev.1
 ```
 
 Or add the dependency directly:
 
 ```yaml
 dependencies:
-  luliverify_flutter: ^0.1.0-dev.1
+  luliverify_flutter: ^0.2.0-dev.1
 ```
+
+Existing 0.1.0-dev.1 release-ID integrations remain supported. See the
+[changelog](CHANGELOG.md) for the new workflow, customer and branding capabilities.
 
 For a local checkout:
 
