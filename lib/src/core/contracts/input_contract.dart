@@ -195,6 +195,15 @@ final class LuliVerifyInputContract {
   /// Unmodifiable scalar field descriptors in LuliVerify order.
   final List<LuliVerifyInputField> fields;
 
+  /// Source is selected by the backend per step, never inferred from the session.
+  String? get executionSource => raw['execution'] is Map
+      ? (raw['execution'] as Map)['source'] as String?
+      : null;
+  bool get isSimulated =>
+      !isProvider &&
+      (executionSource == 'simulated' || submission['testOnly'] == true);
+  bool get isProvider => executionSource == 'provider';
+
   /// Immutable submission metadata, including consent and scenario-source policy.
   Map<String, Object?> get submission => jsonObject(raw['submission']);
 

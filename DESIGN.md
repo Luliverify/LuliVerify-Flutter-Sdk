@@ -34,3 +34,11 @@ Finish review: task controls, font/icon geometry, label wrapping, selection
 options and simulation messaging inspected. The label truncation found in the
 first render was corrected and the second render confirmed it. Verdict: ready
 for development integration testing; real-device/provider gates remain open.
+
+## Backend branding parity (0.2 development update)
+
+The existing native layout and Lucide controls remain. Session-scoped branding now
+supports backend fonts (bundled OFL fonts plus platform Arial fallback), logo, color
+roles, styles/sizes and true pill presets, with legacy radius compatibility and
+contrast-safe fallbacks. Small visual buttons retain a 48px touch area. Processing,
+review and explicitly simulated states are described without implying approval.

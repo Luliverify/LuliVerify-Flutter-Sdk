@@ -1,3 +1,4 @@
+import 'session_metadata.dart';
 import '../../core/contracts/input_contract.dart';
 import '../../core/contracts/json_contract.dart';
 import '../../core/errors/luliverify_exception.dart';
@@ -159,8 +160,17 @@ final class LuliVerifySession {
   /// LuliVerify session expiry normalized to UTC.
   final DateTime expiresAt;
 
-  /// Whether this session belongs to LuliVerify’s testing environment.
+  /// Whether all selected verification services are simulated.
+  /// False does not exclude simulated steps in a mixed workflow.
   final bool testOnly;
+  LuliVerifySessionMetadata get metadata =>
+      LuliVerifySessionMetadata.fromJson(raw);
+  String? get customerId => metadata.customerId;
+  LuliVerifyReview? get review => metadata.review;
+  LuliVerifyProviderSubmission? get providerSubmission =>
+      raw['providerSubmission'] is Map
+      ? LuliVerifyProviderSubmission.fromJson(raw['providerSubmission'])
+      : null;
 
   /// Unmodifiable contracts indexed by their LuliVerify step IDs.
   final Map<String, LuliVerifyInputContract> contracts;

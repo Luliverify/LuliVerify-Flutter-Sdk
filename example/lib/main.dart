@@ -33,12 +33,19 @@ class _LaunchPageState extends State<LaunchPage> {
     text: const String.fromEnvironment('PUBLISHABLE_KEY'),
   );
   final _release = TextEditingController(
-    text: const String.fromEnvironment('RELEASE_ID'),
+    text: const String.fromEnvironment(
+      'WORKFLOW_ID',
+      defaultValue: String.fromEnvironment('RELEASE_ID'),
+    ),
   );
   final _return = TextEditingController(
     text: const String.fromEnvironment('RETURN_URL'),
   );
-  bool _busy = false, _hosted = false;
+  bool _busy = false,
+      _hosted = false,
+      _pinRelease =
+          const String.fromEnvironment('WORKFLOW_ID').isEmpty &&
+          const String.fromEnvironment('RELEASE_ID').isNotEmpty;
   String? _message;
   @override
   void dispose() {
@@ -79,11 +86,21 @@ class _LaunchPageState extends State<LaunchPage> {
                 controller: _release,
                 enabled: !_busy,
                 autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Published workflow ID',
+                decoration: InputDecoration(
+                  labelText: _pinRelease
+                      ? 'Published release ID'
+                      : 'Stable workflow ID',
                 ),
               ),
               const SizedBox(height: 20),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Pin an exact published release'),
+                value: _pinRelease,
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() => _pinRelease = v),
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Use hosted browser flow'),
@@ -140,7 +157,8 @@ class _LaunchPageState extends State<LaunchPage> {
       final result = await LuliVerify.launch(
         context,
         publishableKey: _key.text.trim(),
-        releaseId: _release.text.trim(),
+        releaseId: _pinRelease ? _release.text.trim() : null,
+        workflowId: _pinRelease ? null : _release.text.trim(),
         mode: _hosted
             ? LuliVerifyPresentation.hostedWeb
             : LuliVerifyPresentation.nativeUi,

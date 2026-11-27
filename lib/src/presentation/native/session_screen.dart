@@ -1,3 +1,9 @@
+import '../../core/errors/luliverify_exception.dart';
+
+import 'dart:async';
+
+import '../../platform/location_adapter.dart';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -33,6 +39,7 @@ class LuliVerifySessionScreen extends StatefulWidget {
     required this.transport,
     this.onSessionEnded,
     this.onClose,
+    this.locationAdapter,
   });
 
   /// Host-owned observable controller; dispose it when its flow ends.
@@ -50,15 +57,80 @@ class LuliVerifySessionScreen extends StatefulWidget {
   ///
   /// The managed launcher supplies its own cancellation/confirmation handling.
   final VoidCallback? onClose;
+  final LuliVerifyLocationAdapter? locationAdapter;
   @override
   State<LuliVerifySessionScreen> createState() => _SessionScreenState();
 }
 
 /// Coordinates display state, capture/upload feedback and revision refreshes.
+Uri? _safeLogo(Object? value) {
+  if (value is! String) return null;
+  final u = Uri.tryParse(value);
+  return u != null &&
+          u.scheme == 'https' &&
+          u.host.isNotEmpty &&
+          u.userInfo.isEmpty
+      ? u
+      : null;
+}
+
 class _SessionScreenState extends State<LuliVerifySessionScreen>
     with WidgetsBindingObserver {
   final _picker = LuliVerifyEvidencePicker();
   String? _stepId;
+  Timer? _draftTimer;
+  Future<void>? _savingDraft;
+  Map<String, Object?> _answers = {};
+  int _formSeed = 0;
+  bool _locating = false;
+  late final LuliVerifyLocationAdapter _location =
+      widget.locationAdapter ?? LuliVerifyDeviceLocation();
+  void _answersChanged(Map<String, Object?> values) {
+    _answers = Map.of(values);
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted && widget.controller.canSaveDraft) {
+        _savingDraft = widget.controller.saveInput(
+          stepId: _stepId!,
+          input: _answers,
+        );
+      }
+    });
+  }
+
+  Future<void> _captureLocation() async {
+    if (_locating) return;
+    final step = _stepId;
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final point = await _location.currentPosition();
+      if (mounted && _stepId == step) {
+        setState(() {
+          _answers = {
+            ..._answers,
+            'latitude': point.latitude,
+            'longitude': point.longitude,
+          };
+          _formSeed++;
+        });
+        _answersChanged(_answers);
+      }
+    } on LuliVerifyException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Unable to get your location. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   String? _displayedStep;
   String? _slot;
   String? _documentType;
@@ -110,6 +182,10 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _draftTimer?.cancel();
+      _location.cancel();
+    }
     if (state == AppLifecycleState.resumed &&
         !_uploading &&
         [
@@ -123,6 +199,13 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
   /// Schedules an advisory terminal notification without mutating during build.
   void _changed() {
     final session = widget.controller.session;
+    if (session == null && widget.controller.requiresNewLaunch ||
+        session?.isTerminal == true ||
+        widget.controller.phase == LuliVerifySessionPhase.expired) {
+      _draftTimer?.cancel();
+      _answers.clear();
+      _location.cancel();
+    }
     if (session?.isTerminal == true && _notified != session!.id) {
       _notified = session.id;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -133,6 +216,9 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
+    _answers.clear();
+    _location.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_changed);
     super.dispose();
@@ -149,19 +235,47 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
       ),
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: LuliVerifyDesign.ink,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
           elevation: 0,
           automaticallyImplyLeading: false,
-          title: Text(
-            widget.controller.session?.raw['branding'] is Map
-                ? (jsonObject(
-                            widget.controller.session!.raw['branding'],
-                          )['displayName']
-                          as String? ??
-                      'LuliVerify')
-                : 'LuliVerify',
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          title: Row(
+            children: [
+              if (_safeLogo(
+                    (widget.controller.session?.raw['branding']
+                        as Map?)?['logoUrl'],
+                  )
+                  case final Uri url)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 10),
+                  child: Image.network(
+                    url.toString(),
+                    width: 32,
+                    height: 32,
+                    cacheWidth: 96,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, error, stack) => const SizedBox.shrink(),
+                  ),
+                ),
+              Expanded(
+                child: Text(
+                  widget.controller.session?.raw['branding'] is Map
+                      ? (jsonObject(
+                                  widget.controller.session!.raw['branding'],
+                                )['displayName']
+                                as String? ??
+                            'LuliVerify')
+                      : 'LuliVerify',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
           actions: [
             if (widget.onClose != null)
@@ -228,6 +342,12 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                   expired: expired,
                   completed: completed,
                   cancelled: session.status.name == 'cancelled',
+                  pendingReview: session.review?.pending ?? false,
+                  executionNotice:
+                      session.metadata.containsSimulatedChecks == true ||
+                          session.testOnly
+                      ? 'This verification includes simulated checks. The business will confirm the outcome.'
+                      : null,
                   onClose:
                       widget.onClose ?? () => Navigator.of(context).maybePop(),
                 );
@@ -237,6 +357,16 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                   ? _stepId!
                   : session.currentStepId!;
               if (_displayedStep != stepId) {
+                _draftTimer?.cancel();
+                _location.cancel();
+                final draft = session.raw['draftInput'];
+                _answers =
+                    draft is Map &&
+                        draft['stepId'] == stepId &&
+                        draft['input'] is Map
+                    ? Map<String, Object?>.from(draft['input'] as Map)
+                    : {};
+                _formSeed++;
                 _stepId = stepId;
                 _displayedStep = stepId;
                 _assets.clear();
@@ -276,14 +406,19 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                   : null;
               final execution = jsonObject(contract.raw['execution']);
               final simulatedLiveness =
-                  contract.toolType == 'liveness' && session.testOnly;
+                  contract.toolType == 'liveness' && contract.isSimulated;
               final unsupported =
                   (contract.toolType == 'liveness' && !simulatedLiveness) ||
-                  execution['otpDelivery'] == 'not_integrated';
+                  (execution['otpDelivery'] == 'not_integrated' &&
+                      !contract.isSimulated);
               final scenario = jsonObject(contract.submission['scenario']);
               final developerRequired =
                   !simulatedLiveness &&
-                  !['none', 'workflow'].contains(scenario['source']);
+                  ![
+                    'none',
+                    'workflow',
+                    'test_runner',
+                  ].contains(scenario['source']);
               final consentRequired =
                   contract.submission['consentRequired'] == true;
               final settings = jsonObject(session.raw['settings']);
@@ -313,9 +448,9 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                       if (progress.isNotEmpty) ...[
                         Text(
                           '$finished of ${progress.length} steps complete',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: LuliVerifyDesign.muted,
+                            color: LuliVerifyDesign.mutedColor(context),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -324,8 +459,10 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                           child: LinearProgressIndicator(
                             value: finished / progress.length,
                             minHeight: 4,
-                            backgroundColor: LuliVerifyDesign.surface,
-                            color: LuliVerifyDesign.primary,
+                            backgroundColor: LuliVerifyDesign.surfaceColor(
+                              context,
+                            ),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                         const SizedBox(height: 28),
@@ -353,10 +490,10 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                           padding: const EdgeInsets.only(top: 12),
                           child: Text(
                             description,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               height: 1.5,
-                              color: LuliVerifyDesign.muted,
+                              color: LuliVerifyDesign.mutedColor(context),
                             ),
                           ),
                         ),
@@ -384,7 +521,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                           ),
                           selfie: session.contracts.values.any(
                             (c) =>
-                                ['liveness', 'nin_face'].contains(c.toolType),
+                                (c.uploads['slots'] as List).contains('selfie'),
                           ),
                         ),
                       if (steps.length > 1)
@@ -403,6 +540,29 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                             onChanged: _uploading
                                 ? null
                                 : (value) => setState(() => _stepId = value),
+                          ),
+                        ),
+                      if (contract.isSimulated &&
+                          ![
+                            'welcome',
+                            'completion',
+                            'email_otp',
+                            'phone_otp',
+                          ].contains(contract.toolType))
+                        LuliNotice(
+                          simulatedLiveness
+                              ? 'This is a simulated liveness check. A photo does not prove liveness.'
+                              : 'This check uses simulated data. It does not verify a real identity.',
+                        ),
+                      if (contract.isSimulated &&
+                          [
+                            'email_otp',
+                            'phone_otp',
+                          ].contains(contract.toolType))
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 16),
+                          child: Text(
+                            'This is a simulated code check. No SMS or email is sent.',
                           ),
                         ),
                       if (unsupported)
@@ -549,12 +709,18 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                                     height: 24,
                                     decoration: BoxDecoration(
                                       color: _consent
-                                          ? LuliVerifyDesign.primary
+                                          ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
                                           : Colors.white,
                                       border: Border.all(
                                         color: _consent
-                                            ? LuliVerifyDesign.primary
-                                            : LuliVerifyDesign.muted,
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                            : LuliVerifyDesign.mutedColor(
+                                                context,
+                                              ),
                                       ),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
@@ -637,8 +803,49 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                                   }),
                           ),
                         ),
+                      if (controller.hasPendingSubmission ||
+                          controller.providerProcessing ||
+                          controller.providerRecoveryRequired)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              controller.providerRecoveryRequired
+                                  ? 'An earlier check needs recovery. Return to the business for help resuming this verification.'
+                                  : controller.providerProcessing
+                                  ? 'Your check is still processing. Refresh to check its progress.'
+                                  : 'The last submission could not be confirmed. Refresh before retrying the same request.',
+                            ),
+                            if (controller.canRetryPending)
+                              LuliButton(
+                                label: 'Retry original submission',
+                                onPressed: () =>
+                                    controller.retryPendingSubmission(),
+                              ),
+                            const SizedBox(height: 16),
+                          ],
+                        ),
+                      if (contract.fields.any((f) => f.key == 'latitude') &&
+                          contract.fields.any((f) => f.key == 'longitude'))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: LuliButton(
+                            label: _locating
+                                ? 'Getting location…'
+                                : 'Use my current location',
+                            busy: _locating,
+                            onPressed:
+                                controller.canSubmit &&
+                                    !_uploading &&
+                                    !_locating
+                                ? _captureLocation
+                                : null,
+                          ),
+                        ),
                       LuliVerifyContractForm(
-                        key: ValueKey(stepId),
+                        key: ValueKey('$stepId:$_formSeed'),
+                        initialValues: _answers,
+                        onChanged: _answersChanged,
                         contract: contract,
                         continueLabel:
                             (contract.toolType == 'completion'
@@ -654,6 +861,9 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                             (!consentRequired || _consent) &&
                             (uploads['required'] != true || _assets.isNotEmpty),
                         onSubmit: (input) async {
+                          _draftTimer?.cancel();
+                          await _savingDraft;
+                          if (!mounted) return;
                           final bytes = List<int>.generate(
                             18,
                             (_) => Random.secure().nextInt(256),
@@ -764,7 +974,8 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                 ),
               )
             : null,
-        testOnlyLiveness: session.testOnly && contract.toolType == 'liveness',
+        testOnlyLiveness:
+            contract.isSimulated && contract.toolType == 'liveness',
       );
       if (picked == null) return;
       if (!mounted) {

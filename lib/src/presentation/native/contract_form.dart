@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/contracts/input_contract.dart';
-import '../../core/contracts/json_contract.dart';
 import '../design/luli_components.dart';
 
 /// LuliVerify-driven scalar input form for advanced native presenters.
@@ -21,6 +20,8 @@ class LuliVerifyContractForm extends StatefulWidget {
     required this.onSubmit,
     this.enabled = true,
     this.continueLabel = 'Continue',
+    this.initialValues = const {},
+    this.onChanged,
   });
 
   /// Current immutable contract; changing it clears locally collected values.
@@ -35,6 +36,8 @@ class LuliVerifyContractForm extends StatefulWidget {
 
   /// Button copy, normally supplied by LuliVerify branding.
   final String continueLabel;
+  final Map<String, Object?> initialValues;
+  final ValueChanged<Map<String, Object?>>? onChanged;
   @override
   State<LuliVerifyContractForm> createState() => _ContractFormState();
 }
@@ -45,6 +48,30 @@ class _ContractFormState extends State<LuliVerifyContractForm> {
   final Map<String, Object?> _values = {};
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _values.addAll(widget.initialValues);
+  }
+
+  String? _initial(LuliVerifyInputField f) =>
+      (widget.initialValues[f.key] ?? f.raw['default'])?.toString();
+  void _changed(LuliVerifyInputField f, Object? value) {
+    if (value == null || value == '') {
+      _values.remove(f.key);
+    } else if (f.type == LuliVerifyFieldType.number) {
+      final n = num.tryParse(value.toString());
+      if (n != null && n.isFinite) {
+        _values[f.key] = n;
+      } else {
+        _values.remove(f.key);
+      }
+    } else {
+      _values[f.key] = value;
+    }
+    widget.onChanged?.call(Map.unmodifiable(_values));
+  }
 
   /// Checks a scalar against supported LuliVerify metadata; returns local error copy.
   String? _validate(LuliVerifyInputField field, String? text) {
@@ -95,7 +122,7 @@ class _ContractFormState extends State<LuliVerifyContractForm> {
   @override
   void didUpdateWidget(covariant LuliVerifyContractForm oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!sameJson(oldWidget.contract.raw, widget.contract.raw)) {
+    if (oldWidget.contract.stepId != widget.contract.stepId) {
       _values.clear();
       _error = null;
     }
@@ -115,7 +142,7 @@ class _ContractFormState extends State<LuliVerifyContractForm> {
               child: field.type == LuliVerifyFieldType.select
                   ? LuliSelect(
                       key: ValueKey('${widget.contract.stepId}:${field.key}'),
-                      initialValue: field.raw['default'] as String?,
+                      initialValue: _initial(field),
                       label: field.label,
                       enabled: enabled,
                       options: Map.fromEntries(
@@ -128,7 +155,7 @@ class _ContractFormState extends State<LuliVerifyContractForm> {
                         }),
                       ),
                       onChanged: enabled
-                          ? (value) => _values[field.key] = value
+                          ? (value) => _changed(field, value)
                           : null,
                       onSaved: (value) {
                         if (value != null) _values[field.key] = value;
@@ -152,7 +179,7 @@ class _ContractFormState extends State<LuliVerifyContractForm> {
                             '${widget.contract.stepId}:${field.key}',
                           ),
                           enabled: enabled,
-                          initialValue: field.raw['default'] as String?,
+                          initialValue: _initial(field),
                           decoration: const InputDecoration(),
                           obscureText: field.raw['sensitive'] == true,
                           enableSuggestions: field.raw['sensitive'] != true,
@@ -169,6 +196,7 @@ class _ContractFormState extends State<LuliVerifyContractForm> {
                               : field.raw['inputMode'] == 'tel'
                               ? TextInputType.phone
                               : TextInputType.text,
+                          onChanged: (value) => _changed(field, value),
                           onSaved: (value) {
                             if (value != null && value.isNotEmpty) {
                               _values[field.key] =

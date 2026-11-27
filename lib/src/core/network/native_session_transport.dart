@@ -1,3 +1,5 @@
+import '../contracts/deployment_info.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -11,6 +13,7 @@ import '../contracts/json_contract.dart';
 import '../errors/luliverify_exception.dart';
 import '../../features/session/workflow_session.dart';
 import 'session_transport.dart';
+import '../../features/session/session_metadata.dart';
 
 /// Memory-only, single-use authorization grant for a native session.
 ///
@@ -24,6 +27,7 @@ final class LuliVerifyNativeGrant {
   /// throws LuliVerifyException. Expiry/consumption are checked at exchange time.
   LuliVerifyNativeGrant.fromJson(Object? json) {
     final data = jsonObject(json);
+    metadata = LuliVerifySessionMetadata.fromJson({...data}..remove('ticket'));
     sessionId = jsonString(data['sessionId']);
     _ticket = jsonString(data['ticket']);
     if (!RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(sessionId) ||
@@ -38,6 +42,8 @@ final class LuliVerifyNativeGrant {
 
   /// Session this grant authorizes; an ID alone cannot restore access.
   late final String sessionId;
+  late final LuliVerifySessionMetadata metadata;
+  String? get customerId => metadata.customerId;
 
   /// UTC deadline for consuming the grant; distinct from session expiry.
   late final DateTime ticketExpiresAt;
@@ -68,7 +74,7 @@ final class LuliVerifyNativeGrant {
 /// A controller that receives this transport owns its disposal. Standalone users
 /// must call [dispose] themselves; disposal does not cancel the remote session.
 final class LuliVerifyNativeSessionTransport
-    implements LuliVerifySessionTransport {
+    implements LuliVerifySessionTransport, LuliVerifyDraftTransport {
   LuliVerifyNativeSessionTransport._(this.config, this.sessionId, this._client);
 
   /// Validated API base and presentation used by this transport.
@@ -87,7 +93,12 @@ final class LuliVerifyNativeSessionTransport
   ///
   /// Despite the name, reads/mutations update this value. A separate controller
   /// must refresh to adopt transport-side changes into its own revision state.
-  LuliVerifySession get initialSession => _last!;
+  LuliVerifySession get initialSession =>
+      _last ??
+      (throw const LuliVerifyException(
+        'unauthorized',
+        'Session access is unavailable.',
+      ));
 
   /// Creates a mobile launch using an issued publishable key and allowed release.
   ///
@@ -107,17 +118,20 @@ final class LuliVerifyNativeSessionTransport
   static Future<Map<String, Object?>> createLaunch({
     required LuliVerifyConfig config,
     required String publishableKey,
-    required String releaseId,
+    String? releaseId,
+    String? workflowId,
     required String idempotencyKey,
     String? customerReference,
     Uri? returnUrl,
     http.Client? client,
   }) async {
     if (!RegExp(r'^lv_pk_[A-Za-z0-9_-]{43}$').hasMatch(publishableKey) ||
-        !RegExp(r'^[a-f0-9]{24}$').hasMatch(releaseId) ||
+        (releaseId == null) == (workflowId == null) ||
+        !RegExp(r'^[a-f0-9]{24}$').hasMatch(releaseId ?? workflowId ?? '') ||
         !RegExp(r'^[A-Za-z0-9_-]{8,100}$').hasMatch(idempotencyKey) ||
         (customerReference != null &&
             (customerReference.isEmpty || customerReference.length > 150))) {
+      client?.close();
       throw ArgumentError(
         'Use a valid publishable key, release ID and launch reference.',
       );
@@ -129,11 +143,13 @@ final class LuliVerifyNativeSessionTransport
             returnUrl.host.isEmpty ||
             returnUrl.userInfo.isNotEmpty ||
             returnUrl.hasFragment)) {
+      client?.close();
       throw ArgumentError(
         'Hosted mode requires a registered HTTPS return URL.',
       );
     }
     if (!hosted && returnUrl != null) {
+      client?.close();
       throw ArgumentError('Native mode does not use a return URL.');
     }
     final transport = LuliVerifyNativeSessionTransport._(
@@ -146,7 +162,8 @@ final class LuliVerifyNativeSessionTransport
         'POST',
         'mobile/launches',
         {
-          'releaseId': releaseId,
+          'releaseId': ?releaseId,
+          'workflowId': ?workflowId,
           'idempotencyKey': idempotencyKey,
           'customerReference': ?customerReference,
           'presentation': hosted ? 'hosted' : 'native',
@@ -183,6 +200,31 @@ final class LuliVerifyNativeSessionTransport
     }
   }
 
+  /// Reads non-secret deployment metadata. Unavailable/unknown versions return null.
+  static Future<LuliVerifyDeploymentInfo?> deployment({
+    required LuliVerifyConfig config,
+    http.Client? client,
+  }) async {
+    final transport = LuliVerifyNativeSessionTransport._(
+      config,
+      '',
+      client ?? http.Client(),
+    );
+    try {
+      final response = await transport._json(
+        'GET',
+        'version',
+        null,
+        authenticated: false,
+      );
+      return LuliVerifyDeploymentInfo.fromJson(response['data']);
+    } catch (_) {
+      return null;
+    } finally {
+      transport.dispose();
+    }
+  }
+
   /// Exchanges [grant] once and returns an authenticated native transport.
   ///
   /// [config] must select native UI. Owns [client] on both success and failure;
@@ -199,6 +241,7 @@ final class LuliVerifyNativeSessionTransport
     http.Client? client,
   }) async {
     if (config.presentation != LuliVerifyPresentation.nativeUi) {
+      client?.close();
       throw const LuliVerifyException(
         'wrong_presentation',
         'Use the hosted launcher for hosted-web presentation.',
@@ -249,6 +292,7 @@ final class LuliVerifyNativeSessionTransport
         abortTrigger: abort,
       )..followRedirects = false;
       request.headers['Accept'] = 'application/json';
+      request.headers['User-Agent'] = 'LuliVerify-Flutter/0.2.0-dev.1';
       if (publishableKey != null) {
         request.headers['X-Publishable-Key'] = publishableKey;
       }
@@ -282,16 +326,54 @@ final class LuliVerifyNativeSessionTransport
     try {
       final response = await _client.send(build(abort.future));
       if (response.statusCode != 200 && response.statusCode != 201) {
+        if ([401, 403, 404].contains(response.statusCode)) {
+          _last = null;
+          _token = null;
+        }
+        String? backendCode;
+        try {
+          final errorBytes = BytesBuilder();
+          await for (final chunk in response.stream) {
+            if (errorBytes.length + chunk.length > 16384) {
+              break;
+            }
+            errorBytes.add(chunk);
+          }
+          final error = jsonDecode(utf8.decode(errorBytes.takeBytes()));
+          const allowed = {
+            'provider_attempt_pending',
+            'provider_attempt_exists',
+            'integration_revision_conflict',
+            'compliance_required',
+            'release_not_permitted',
+            'workflow_archived',
+            'invalid_graph',
+            'customer_erasure',
+          };
+          if (error is Map && allowed.contains(error['code'])) {
+            backendCode = error['code'] as String;
+          }
+        } catch (_) {
+          /* Only safe machine codes are exposed; response messages are discarded. */
+        }
         if (!abort.isCompleted) abort.complete();
+        final retry = int.tryParse(response.headers['retry-after'] ?? '');
         throw LuliVerifyException(
           switch (response.statusCode) {
+            400 => 'invalid_request',
             401 => 'unauthorized',
             403 => 'forbidden',
+            404 => 'not_found',
             409 => 'conflict',
             429 => 'rate_limited',
+            503 => 'service_unavailable',
             _ => 'request_failed',
           },
           'The request could not be confirmed. Refresh or start verification again.',
+          backendCode: backendCode,
+          retryAfter: retry != null && retry >= 0
+              ? Duration(seconds: retry)
+              : null,
         );
       }
       final bytes = BytesBuilder();
@@ -383,6 +465,7 @@ final class LuliVerifyNativeSessionTransport
   /// [input] uses LuliVerify field keys. Autosave does not complete the step. Serialise
   /// with other session operations, then refresh the controller before submitting.
   /// Throws LuliVerifyException for LuliVerify, contract or network failures.
+  @override
   Future<LuliVerifySession> saveInput({
     required int revision,
     required String stepId,

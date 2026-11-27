@@ -4,7 +4,14 @@ final class LuliVerifyException implements Exception {
   ///
   /// Callers constructing their own errors must exclude credentials, evidence,
   /// personal data, and raw provider responses.
-  const LuliVerifyException(this.code, this.message);
+  const LuliVerifyException(
+    this.code,
+    this.message, {
+    this.retryAfter,
+    this.backendCode,
+  });
+  final Duration? retryAfter;
+  final String? backendCode;
 
   /// Machine-readable SDK category; not a raw provider error code.
   final String code;

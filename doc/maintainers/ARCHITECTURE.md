@@ -40,3 +40,10 @@ selection and browser launching. These are not liveness providers. Confirm
 provider-native requirements before implementing liveness. Add custom Swift/
 Kotlin only when genuinely required. Simulator/APK builds do not establish
 physical-device capture, permission or liveness compatibility.
+
+## Current backend parity
+
+The backend 7d07651 alignment is described in [architecture and compatibility](../architecture.md).
+That document covers stable targets, managed grants, mixed checks, paid-attempt
+recovery, customer/review metadata, branding, foreground location and draft ownership.
+The earlier backend gate above is historical; current runtime routes remain unchanged.

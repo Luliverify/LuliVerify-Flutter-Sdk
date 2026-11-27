@@ -16,6 +16,21 @@ void main() {
           File('test/fixtures/liveness_session.json').readAsStringSync(),
         ) as Map<String, dynamic>;
         json['data']['testOnly'] = testOnly;
+        if (!testOnly) {
+          for (final c in (json['data']['inputContracts'] as Map).values) {
+            if (c['toolType'] == 'liveness') {
+              c['execution']['source'] = 'provider';
+              c['submission']['testOnly'] = false;
+            }
+          }
+        }
+
+        final registry = json['data']['inputContracts'] as Map;
+        json['data']['currentStep']['inputContract'] =
+            registry[json['data']['currentStep']['id']];
+        for (final step in json['data']['availableSubTools']) {
+          step['inputContract'] = registry[step['id']];
+        }
         json['data']['sessionToken'] = 's' * 43;
         final grant = LuliVerifyNativeGrant.fromJson({
           'sessionId': '670100000000000000000003',
@@ -44,6 +59,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(
+          find.textContaining('This is a simulated liveness check.'),
+          testOnly ? findsOneWidget : findsNothing,
+        );
         expect(
           find.textContaining('Simulated liveness - test only'),
           findsNothing,

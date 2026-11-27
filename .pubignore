@@ -55,3 +55,6 @@ lib/**/README.md
 **/*.jks
 **/*.p12
 **/*.mobileprovision
+
+# Backend fixture generators are contributor tools, not runtime SDK assets.
+tool/

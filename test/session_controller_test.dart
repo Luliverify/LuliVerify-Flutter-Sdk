@@ -62,6 +62,21 @@ void main() {
           File('test/fixtures/liveness_session.json').readAsStringSync(),
         ) as Map<String, dynamic>;
         json['data']['testOnly'] = testOnly;
+        if (!testOnly) {
+          for (final c in (json['data']['inputContracts'] as Map).values) {
+            if (c['toolType'] == 'liveness') {
+              c['execution']['source'] = 'provider';
+              c['submission']['testOnly'] = false;
+            }
+          }
+        }
+
+        final registry = json['data']['inputContracts'] as Map;
+        json['data']['currentStep']['inputContract'] =
+            registry[json['data']['currentStep']['id']];
+        for (final step in json['data']['availableSubTools']) {
+          step['inputContract'] = registry[step['id']];
+        }
         final transport = FakeTransport()
           ..onRead = () async => LuliVerifySession.fromResponse(json);
         final controller = LuliVerifySessionController(
@@ -80,7 +95,7 @@ void main() {
         );
         if (testOnly) {
           await request;
-          expect(transport.submitted!['scenario'], 'success');
+          expect(transport.submitted!.containsKey('scenario'), false);
         } else {
           await expectLater(
             request,
@@ -149,7 +164,11 @@ void main() {
       expect(controller.error.toString(), isNot(contains('synthetic-secret')));
       await expectLater(submit(), throwsA(isA<LuliVerifyException>()));
       await controller.refresh();
-      expect(controller.canSubmit, true);
+      expect(controller.canSubmit, false);
+      expect(controller.canRetryPending, true);
+      transport.onSubmit = () async => snapshot(revision: 1);
+      await controller.retryPendingSubmission();
+      expect(transport.submitted!['idempotencyKey'], 'attempt_0001');
     },
   );
   test('rejects stale revisions and wrong session IDs', () async {
@@ -225,7 +244,7 @@ void main() {
     },
   );
   test(
-    'does not expose developer outcome selection to customer flows',
+    'uses backend simulation defaults without exposing outcome selection',
     () async {
       final json = jsonDecode(
         File('test/fixtures/business_session.json').readAsStringSync(),
@@ -244,21 +263,13 @@ void main() {
       data['availableSubTools'] = [step];
       transport.onRead = () async => LuliVerifySession.fromResponse(json);
       await controller.refresh();
-      await expectLater(
-        controller.submit(
-          stepId: entry.key as String,
-          idempotencyKey: 'attempt_0001',
-          input: {},
-        ),
-        throwsA(
-          isA<LuliVerifyException>().having(
-            (e) => e.code,
-            'code',
-            'test_runner_required',
-          ),
-        ),
+      await controller.submit(
+        stepId: entry.key as String,
+        idempotencyKey: 'attempt_0001',
+        input: {},
       );
-      expect(transport.calls, 0);
+      expect(transport.calls, 1);
+      expect(transport.submitted!.containsKey('scenario'), false);
     },
   );
 }

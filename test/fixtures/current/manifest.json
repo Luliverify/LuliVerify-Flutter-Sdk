@@ -1,0 +1,176 @@
+{
+  "backendCommit": "7d07651",
+  "provenance": "Backend-generated step contracts; session envelopes and identifiers are synthetic. Provider fixtures exercise schemas, not service availability.",
+  "entries": [
+    {
+      "file": "cac.simulated.json",
+      "tool": "cac",
+      "source": "simulated"
+    },
+    {
+      "file": "tin.simulated.json",
+      "tool": "tin",
+      "source": "simulated"
+    },
+    {
+      "file": "nin.simulated.json",
+      "tool": "nin",
+      "source": "simulated"
+    },
+    {
+      "file": "bvn.simulated.json",
+      "tool": "bvn",
+      "source": "simulated"
+    },
+    {
+      "file": "passport.simulated.json",
+      "tool": "passport",
+      "source": "simulated"
+    },
+    {
+      "file": "voter_card.simulated.json",
+      "tool": "voter_card",
+      "source": "simulated"
+    },
+    {
+      "file": "drivers_license.simulated.json",
+      "tool": "drivers_license",
+      "source": "simulated"
+    },
+    {
+      "file": "phone.simulated.json",
+      "tool": "phone",
+      "source": "simulated"
+    },
+    {
+      "file": "nin_face.simulated.json",
+      "tool": "nin_face",
+      "source": "simulated"
+    },
+    {
+      "file": "nin_in_person.simulated.json",
+      "tool": "nin_in_person",
+      "source": "simulated"
+    },
+    {
+      "file": "nin_phone.simulated.json",
+      "tool": "nin_phone",
+      "source": "simulated"
+    },
+    {
+      "file": "passport_face.simulated.json",
+      "tool": "passport_face",
+      "source": "simulated"
+    },
+    {
+      "file": "face_comparison.simulated.json",
+      "tool": "face_comparison",
+      "source": "simulated"
+    },
+    {
+      "file": "document_upload.simulated.json",
+      "tool": "document_upload",
+      "source": "collected"
+    },
+    {
+      "file": "ocr.simulated.json",
+      "tool": "ocr",
+      "source": "simulated"
+    },
+    {
+      "file": "document_authenticity.simulated.json",
+      "tool": "document_authenticity",
+      "source": "simulated"
+    },
+    {
+      "file": "liveness.simulated.json",
+      "tool": "liveness",
+      "source": "simulated"
+    },
+    {
+      "file": "address.simulated.json",
+      "tool": "address",
+      "source": "simulated"
+    },
+    {
+      "file": "email_otp.simulated.json",
+      "tool": "email_otp",
+      "source": "simulated"
+    },
+    {
+      "file": "phone_otp.simulated.json",
+      "tool": "phone_otp",
+      "source": "simulated"
+    },
+    {
+      "file": "aml.simulated.json",
+      "tool": "aml",
+      "source": "simulated"
+    },
+    {
+      "file": "other_document.simulated.json",
+      "tool": "other_document",
+      "source": "collected"
+    },
+    {
+      "file": "bvn.provider.json",
+      "tool": "bvn",
+      "source": "provider"
+    },
+    {
+      "file": "cac.provider.json",
+      "tool": "cac",
+      "source": "provider"
+    },
+    {
+      "file": "tin.provider.json",
+      "tool": "tin",
+      "source": "provider"
+    },
+    {
+      "file": "passport.provider.json",
+      "tool": "passport",
+      "source": "provider"
+    },
+    {
+      "file": "passport_face.provider.json",
+      "tool": "passport_face",
+      "source": "provider"
+    },
+    {
+      "file": "voter_card.provider.json",
+      "tool": "voter_card",
+      "source": "provider"
+    },
+    {
+      "file": "drivers_license.provider.json",
+      "tool": "drivers_license",
+      "source": "provider"
+    },
+    {
+      "file": "phone.provider.json",
+      "tool": "phone",
+      "source": "provider"
+    },
+    {
+      "file": "nin_in_person.provider.json",
+      "tool": "nin_in_person",
+      "source": "provider"
+    },
+    {
+      "file": "nin_face.provider.json",
+      "tool": "nin_face",
+      "source": "provider"
+    },
+    {
+      "file": "nin_phone.provider.json",
+      "tool": "nin_phone",
+      "source": "provider"
+    },
+    {
+      "file": "face_comparison.provider.json",
+      "tool": "face_comparison",
+      "source": "provider"
+    }
+  ]
+}

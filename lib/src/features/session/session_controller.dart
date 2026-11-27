@@ -49,7 +49,30 @@ final class LuliVerifySessionController extends ChangeNotifier {
     required this.sessionId,
     required this._transport,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    LuliVerifySession? initialSession,
+  }) : _clock = clock ?? DateTime.now {
+    if (initialSession != null) {
+      if (initialSession.id != sessionId) {
+        throw ArgumentError('Initial session belongs to another run.');
+      }
+      _session = initialSession;
+      _phase = initialSession.isTerminal
+          ? LuliVerifySessionPhase.terminal
+          : LuliVerifySessionPhase.ready;
+      _armExpiry(initialSession);
+    }
+  }
+  void _armExpiry(LuliVerifySession next) {
+    _expiry?.cancel();
+    if (!next.isTerminal) {
+      final delay = next.expiresAt.difference(_clock());
+      if (delay > Duration.zero) {
+        _expiry = Timer(delay, () {
+          if (!_disposed) notifyListeners();
+        });
+      }
+    }
+  }
 
   /// Session identifier every adopted transport response must match.
   final String sessionId;
@@ -63,6 +86,95 @@ final class LuliVerifySessionController extends ChangeNotifier {
   int _notificationDepth = 0;
   bool _notifierDisposePending = false;
   Timer? _expiry;
+  Map<String, Object?>? _pending;
+  int _pendingResultCount = 0;
+  Duration? _retryAfter;
+  DateTime? _retryAt;
+  Duration? get retryAfter => _retryAfter;
+  bool get hasPendingSubmission => _pending != null;
+  bool get providerRecoveryRequired =>
+      _pending == null &&
+      _session?.providerSubmission?.status == 'completed' &&
+      _session?.providerSubmission?.stepId == _session?.currentStepId;
+  bool get providerProcessing =>
+      _session?.providerSubmission?.processing == true;
+  bool get canRetryPending =>
+      _pending != null &&
+      !_busy &&
+      phase == LuliVerifySessionPhase.ready &&
+      !providerProcessing &&
+      (_retryAt == null || !_clock().isBefore(_retryAt!)) &&
+      _session?.revision == _pending!['revision'] &&
+      (_session?.providerSubmission == null ||
+          (_session!.providerSubmission!.stepId == _pending!['stepId'] &&
+              _session!.providerSubmission!.canResubmit &&
+              _session!.providerSubmission!.idempotencyKey ==
+                  _pending!['idempotencyKey']));
+  bool get canSaveDraft =>
+      _transport is LuliVerifyDraftTransport &&
+      canSubmit &&
+      _session?.raw['settings'] is Map &&
+      (_session!.raw['settings'] as Map)['resume'] == true;
+
+  void _reconcile(LuliVerifySession next) {
+    final pending = _pending;
+    if (pending == null) return;
+    final count = jsonList(next.raw['results'])
+        .map(jsonObject)
+        .where((r) => r['stepId'] == pending['stepId'])
+        .length;
+    if (next.isTerminal ||
+        !next.availableStepIds.contains(pending['stepId']) ||
+        count > _pendingResultCount) {
+      _pending = null;
+    }
+  }
+
+  Future<void> retryPendingSubmission() async {
+    if (!canRetryPending) {
+      throw const LuliVerifyException(
+        'provider_attempt_pending',
+        'Refresh and wait for the current verification attempt before retrying.',
+      );
+    }
+    final attempt = _session?.providerSubmission;
+    if (attempt != null &&
+        attempt.stepId == _pending!['stepId'] &&
+        (!attempt.canResubmit ||
+            attempt.idempotencyKey != _pending!['idempotencyKey'])) {
+      throw const LuliVerifyException(
+        'provider_attempt_pending',
+        'The original verification request cannot be retried yet.',
+      );
+    }
+    await _run(() => _transport.submit(_pending!), true);
+  }
+
+  Future<void> saveInput({
+    required String stepId,
+    required Map<String, Object?> input,
+  }) async {
+    if (!canSaveDraft || !_session!.availableStepIds.contains(stepId)) return;
+    final safe = <String, Object?>{};
+    for (final f in _session!.contracts[stepId]!.fields) {
+      if (f.raw['sensitive'] == true ||
+          RegExp(
+            r'otp|code|image|selfie|token',
+            caseSensitive: false,
+          ).hasMatch(f.key)) {
+        continue;
+      }
+      if (input.containsKey(f.key)) safe[f.key] = input[f.key];
+    }
+    await _run(
+      () => (_transport as LuliVerifyDraftTransport).saveInput(
+        revision: _session!.revision,
+        stepId: stepId,
+        input: safe,
+      ),
+      true,
+    );
+  }
 
   @override
   void notifyListeners() {
@@ -90,8 +202,12 @@ final class LuliVerifySessionController extends ChangeNotifier {
   /// Whether access failure requires new authorized session credentials.
   ///
   /// Refresh alone cannot repair unauthorized, forbidden, or expired-grant access.
-  bool get requiresNewLaunch =>
-      ['unauthorized', 'forbidden', 'grant_expired'].contains(_error?.code);
+  bool get requiresNewLaunch => [
+    'unauthorized',
+    'forbidden',
+    'not_found',
+    'grant_expired',
+  ].contains(_error?.code);
 
   /// Current local phase, including expiry computed from the injected clock.
   LuliVerifySessionPhase get phase =>
@@ -105,6 +221,11 @@ final class LuliVerifySessionController extends ChangeNotifier {
   bool get canSubmit =>
       phase == LuliVerifySessionPhase.ready &&
       !_busy &&
+      _pending == null &&
+      !providerProcessing &&
+      (_retryAt == null || !_clock().isBefore(_retryAt!)) &&
+      !(_session?.providerSubmission?.stepId == _session?.currentStepId &&
+          _session?.providerSubmission?.status == 'completed') &&
       _session?.backendCanSubmit == true;
 
   /// Fetches and adopts the latest snapshot without advancing a step.
@@ -153,19 +274,11 @@ final class LuliVerifySessionController extends ChangeNotifier {
     }
     final contract = current.contracts[stepId]!;
     final policy = contract.submission;
-    final scenario = jsonObject(policy['scenario']);
     if (simulateLiveness &&
-        (!current.testOnly || contract.toolType != 'liveness')) {
+        (!contract.isSimulated || contract.toolType != 'liveness')) {
       throw const LuliVerifyException(
         'simulation_forbidden',
         'Liveness simulation is available only for test liveness steps.',
-      );
-    }
-    if (!simulateLiveness &&
-        !['none', 'workflow'].contains(scenario['source'])) {
-      throw const LuliVerifyException(
-        'test_runner_required',
-        'This step requires developer test input; customers must not select test outcomes.',
       );
     }
     if (policy['consentRequired'] == true && consentAccepted != true) {
@@ -185,10 +298,14 @@ final class LuliVerifySessionController extends ChangeNotifier {
       'stepId': stepId,
       'idempotencyKey': idempotencyKey,
       'input': input,
-      if (simulateLiveness && scenario['source'] != 'workflow')
-        'scenario': 'success',
+      // Normal simulation uses the backend's default or workflow-pinned outcome.
       'consentAccepted': ?consentAccepted,
     });
+    _pending = body;
+    _pendingResultCount = jsonList(current.raw['results'])
+        .map(jsonObject)
+        .where((r) => r['stepId'] == stepId)
+        .length;
     await _run(() => _transport.submit(body), true);
   }
 
@@ -241,18 +358,16 @@ final class LuliVerifySessionController extends ChangeNotifier {
           'Refresh the session before continuing.',
         );
       }
+      _reconcile(next);
       _session = next;
       _phase = next.isTerminal
           ? LuliVerifySessionPhase.terminal
           : LuliVerifySessionPhase.ready;
-      _expiry?.cancel();
-      if (!next.isTerminal) {
-        final delay = next.expiresAt.difference(_clock());
-        if (delay > Duration.zero) {
-          _expiry = Timer(delay, () {
-            if (!_disposed) notifyListeners();
-          });
-        }
+      _armExpiry(next);
+      if (mutation &&
+          _pending != null &&
+          next.revision > (_pending!['revision'] as int)) {
+        _pending = null;
       }
     } catch (error) {
       if (_disposed) return;
@@ -260,6 +375,10 @@ final class LuliVerifySessionController extends ChangeNotifier {
       final code =
           error is LuliVerifyException &&
               [
+                'not_found',
+                'conflict',
+                'invalid_request',
+                'service_unavailable',
                 'unauthorized',
                 'forbidden',
                 'rate_limited',
@@ -269,18 +388,27 @@ final class LuliVerifySessionController extends ChangeNotifier {
               ].contains(error.code)
           ? error.code
           : 'refresh_required';
+      _retryAfter = error is LuliVerifyException ? error.retryAfter : null;
+      _retryAt = _retryAfter == null ? null : _clock().add(_retryAfter!);
       _error = LuliVerifyException(
         code,
-        ['unauthorized', 'forbidden'].contains(code)
+        ['unauthorized', 'forbidden', 'not_found'].contains(code)
             ? 'Session access ended. Return to your application for a new launch.'
             : code.startsWith('unsupported_')
             ? 'This workflow requires an SDK update.'
             : code == 'rate_limited'
             ? 'Too many requests. Wait before trying again.'
             : 'The request could not be confirmed. Refresh before trying again.',
+        retryAfter: _retryAfter,
+        backendCode: error is LuliVerifyException ? error.backendCode : null,
       );
       _phase = LuliVerifySessionPhase.failed;
+      if (error is LuliVerifyException &&
+          ['invalid_request', 'rate_limited'].contains(error.code)) {
+        _pending = null;
+      }
       if (requiresNewLaunch) {
+        _pending = null;
         _session = null;
         _expiry?.cancel();
       }
@@ -301,6 +429,7 @@ final class LuliVerifySessionController extends ChangeNotifier {
     _phase = LuliVerifySessionPhase.disposed;
     _expiry?.cancel();
     _session = null;
+    _pending = null;
     _error = null;
     try {
       _transport.dispose();

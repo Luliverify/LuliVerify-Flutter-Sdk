@@ -1,0 +1,1156 @@
+{
+  "statusCode": 200,
+  "message": "Synthetic contract fixture",
+  "data": {
+    "id": "670100000000000000000003",
+    "revision": 0,
+    "status": "active",
+    "testOnly": true,
+    "expiresAt": "2099-01-01T00:00:00.000Z",
+    "inputContracts": {
+      "welcome": {
+        "version": 1,
+        "stepId": "welcome",
+        "toolType": "welcome",
+        "presentation": {
+          "title": "Welcome",
+          "description": "Follow the steps below to submit your information."
+        },
+        "evidenceRequirements": [],
+        "eligibleEvidenceStepIds": [
+          "welcome"
+        ],
+        "faceReferenceOptions": null,
+        "validationMode": "strict",
+        "fields": [],
+        "requiredFields": [],
+        "intrinsicRequiredFields": [],
+        "uploads": {
+          "enabled": false,
+          "required": false,
+          "submitField": null,
+          "uploadField": null,
+          "stepId": "welcome",
+          "slots": [],
+          "slotOptions": [],
+          "mimeTypes": [],
+          "maxBytes": 10485760,
+          "maxFiles": 0,
+          "maxAttemptsPerSession": 30,
+          "documentTypes": [],
+          "documentTypeOptions": [],
+          "documentTypeRequired": false,
+          "evidenceMode": "uploaded"
+        },
+        "backendReferences": null,
+        "submission": {
+          "method": "POST",
+          "path": "/workflow-sessions/:id/steps",
+          "stepId": "welcome",
+          "inputField": "input",
+          "inputMaxProperties": 30,
+          "requiredEnvelopeFields": [
+            "revision",
+            "stepId",
+            "idempotencyKey",
+            "input"
+          ],
+          "consentRequired": false,
+          "scenario": {
+            "source": "none",
+            "customerEditable": false
+          },
+          "testOnly": true
+        },
+        "configurationSchema": {
+          "requiredFields": {
+            "type": "multi_select",
+            "options": [],
+            "customFields": {
+              "type": "text",
+              "maxLength": 2000,
+              "namePattern": "^[a-z][a-zA-Z0-9_]{0,49}$",
+              "maxConfiguredFields": 30,
+              "forbiddenNames": [
+                "detailLevel",
+                "registrationType",
+                "assetIds",
+                "documentType",
+                "image",
+                "selfieImage",
+                "sourceImage",
+                "targetImage",
+                "sourceAssetId",
+                "targetAssetId",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "acceptedDocuments": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "extractFields": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "checks": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "proofOfAddress": {
+            "type": "boolean",
+            "supported": false
+          },
+          "geolocation": {
+            "type": "boolean",
+            "supported": false
+          },
+          "maximumAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "testScenario": {
+            "type": "select",
+            "supported": false,
+            "options": [],
+            "customerEditable": false
+          }
+        },
+        "execution": {
+          "source": "local",
+          "recordedInputSupported": false,
+          "defaultTestScenario": null,
+          "verification": "collection_only",
+          "otpDelivery": null,
+          "inlineBiometricInput": false
+        }
+      },
+      "subject": {
+        "version": 1,
+        "stepId": "subject",
+        "toolType": "other_document",
+        "presentation": {
+          "title": "Other document",
+          "description": ""
+        },
+        "evidenceRequirements": [],
+        "eligibleEvidenceStepIds": [
+          "subject"
+        ],
+        "faceReferenceOptions": null,
+        "validationMode": "strict",
+        "fields": [],
+        "requiredFields": [],
+        "intrinsicRequiredFields": [],
+        "uploads": {
+          "enabled": true,
+          "required": true,
+          "submitField": "assetIds",
+          "uploadField": "file",
+          "stepId": "subject",
+          "slots": [
+            "front",
+            "back",
+            "proof",
+            "selfie",
+            "other"
+          ],
+          "slotOptions": [
+            {
+              "value": "front",
+              "label": "Front"
+            },
+            {
+              "value": "back",
+              "label": "Back"
+            },
+            {
+              "value": "proof",
+              "label": "Proof of address"
+            },
+            {
+              "value": "selfie",
+              "label": "Selfie"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ],
+          "mimeTypes": [
+            "application/pdf",
+            "image/png",
+            "image/jpeg"
+          ],
+          "maxBytes": 10485760,
+          "maxFiles": 5,
+          "maxAttemptsPerSession": 30,
+          "documentTypes": [
+            "nin",
+            "drivers_license",
+            "passport",
+            "voter_card",
+            "national_id",
+            "cac_certificate",
+            "memorandum",
+            "tax_certificate",
+            "utility_bill",
+            "bank_statement",
+            "tenancy_agreement",
+            "other"
+          ],
+          "documentTypeOptions": [
+            {
+              "value": "nin",
+              "label": "NIN"
+            },
+            {
+              "value": "drivers_license",
+              "label": "Driver’s licence"
+            },
+            {
+              "value": "passport",
+              "label": "International passport"
+            },
+            {
+              "value": "voter_card",
+              "label": "Voter’s card"
+            },
+            {
+              "value": "national_id",
+              "label": "National ID"
+            },
+            {
+              "value": "cac_certificate",
+              "label": "CAC certificate"
+            },
+            {
+              "value": "memorandum",
+              "label": "Memorandum of association"
+            },
+            {
+              "value": "tax_certificate",
+              "label": "Tax certificate"
+            },
+            {
+              "value": "utility_bill",
+              "label": "Utility bill"
+            },
+            {
+              "value": "bank_statement",
+              "label": "Bank statement"
+            },
+            {
+              "value": "tenancy_agreement",
+              "label": "Tenancy agreement"
+            },
+            {
+              "value": "other",
+              "label": "Other document"
+            }
+          ],
+          "documentTypeRequired": false,
+          "evidenceMode": "uploaded"
+        },
+        "backendReferences": null,
+        "submission": {
+          "method": "POST",
+          "path": "/workflow-sessions/:id/steps",
+          "stepId": "subject",
+          "inputField": "input",
+          "inputMaxProperties": 30,
+          "requiredEnvelopeFields": [
+            "revision",
+            "stepId",
+            "idempotencyKey",
+            "input"
+          ],
+          "consentRequired": false,
+          "scenario": {
+            "source": "none",
+            "customerEditable": false
+          },
+          "testOnly": true
+        },
+        "configurationSchema": {
+          "requiredFields": {
+            "type": "multi_select",
+            "options": [],
+            "customFields": {
+              "type": "text",
+              "maxLength": 2000,
+              "namePattern": "^[a-z][a-zA-Z0-9_]{0,49}$",
+              "maxConfiguredFields": 30,
+              "forbiddenNames": [
+                "detailLevel",
+                "registrationType",
+                "assetIds",
+                "documentType",
+                "image",
+                "selfieImage",
+                "sourceImage",
+                "targetImage",
+                "sourceAssetId",
+                "targetAssetId",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "acceptedDocuments": {
+            "type": "multi_select",
+            "supported": true,
+            "options": [
+              {
+                "value": "nin",
+                "label": "NIN"
+              },
+              {
+                "value": "drivers_license",
+                "label": "Driver’s licence"
+              },
+              {
+                "value": "passport",
+                "label": "International passport"
+              },
+              {
+                "value": "voter_card",
+                "label": "Voter’s card"
+              },
+              {
+                "value": "national_id",
+                "label": "National ID"
+              },
+              {
+                "value": "cac_certificate",
+                "label": "CAC certificate"
+              },
+              {
+                "value": "memorandum",
+                "label": "Memorandum of association"
+              },
+              {
+                "value": "tax_certificate",
+                "label": "Tax certificate"
+              },
+              {
+                "value": "utility_bill",
+                "label": "Utility bill"
+              },
+              {
+                "value": "bank_statement",
+                "label": "Bank statement"
+              },
+              {
+                "value": "tenancy_agreement",
+                "label": "Tenancy agreement"
+              },
+              {
+                "value": "other",
+                "label": "Other document"
+              }
+            ]
+          },
+          "extractFields": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "checks": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "proofOfAddress": {
+            "type": "boolean",
+            "supported": false
+          },
+          "geolocation": {
+            "type": "boolean",
+            "supported": false
+          },
+          "maximumAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "testScenario": {
+            "type": "select",
+            "supported": false,
+            "options": [],
+            "customerEditable": false
+          }
+        },
+        "execution": {
+          "source": "collected",
+          "recordedInputSupported": false,
+          "defaultTestScenario": null,
+          "verification": "collection_only",
+          "otpDelivery": null,
+          "inlineBiometricInput": false
+        }
+      },
+      "completion": {
+        "version": 1,
+        "stepId": "completion",
+        "toolType": "completion",
+        "presentation": {
+          "title": "Complete verification",
+          "description": "Review your progress, then submit to finish this session."
+        },
+        "evidenceRequirements": [],
+        "eligibleEvidenceStepIds": [
+          "completion"
+        ],
+        "faceReferenceOptions": null,
+        "validationMode": "strict",
+        "fields": [],
+        "requiredFields": [],
+        "intrinsicRequiredFields": [],
+        "uploads": {
+          "enabled": false,
+          "required": false,
+          "submitField": null,
+          "uploadField": null,
+          "stepId": "completion",
+          "slots": [],
+          "slotOptions": [],
+          "mimeTypes": [],
+          "maxBytes": 10485760,
+          "maxFiles": 0,
+          "maxAttemptsPerSession": 30,
+          "documentTypes": [],
+          "documentTypeOptions": [],
+          "documentTypeRequired": false,
+          "evidenceMode": "uploaded"
+        },
+        "backendReferences": null,
+        "submission": {
+          "method": "POST",
+          "path": "/workflow-sessions/:id/steps",
+          "stepId": "completion",
+          "inputField": "input",
+          "inputMaxProperties": 30,
+          "requiredEnvelopeFields": [
+            "revision",
+            "stepId",
+            "idempotencyKey",
+            "input"
+          ],
+          "consentRequired": false,
+          "scenario": {
+            "source": "none",
+            "customerEditable": false
+          },
+          "testOnly": true
+        },
+        "configurationSchema": {
+          "requiredFields": {
+            "type": "multi_select",
+            "options": [],
+            "customFields": {
+              "type": "text",
+              "maxLength": 2000,
+              "namePattern": "^[a-z][a-zA-Z0-9_]{0,49}$",
+              "maxConfiguredFields": 30,
+              "forbiddenNames": [
+                "detailLevel",
+                "registrationType",
+                "assetIds",
+                "documentType",
+                "image",
+                "selfieImage",
+                "sourceImage",
+                "targetImage",
+                "sourceAssetId",
+                "targetAssetId",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "acceptedDocuments": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "extractFields": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "checks": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "proofOfAddress": {
+            "type": "boolean",
+            "supported": false
+          },
+          "geolocation": {
+            "type": "boolean",
+            "supported": false
+          },
+          "maximumAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "testScenario": {
+            "type": "select",
+            "supported": false,
+            "options": [],
+            "customerEditable": false
+          }
+        },
+        "execution": {
+          "source": "local",
+          "recordedInputSupported": false,
+          "defaultTestScenario": null,
+          "verification": "collection_only",
+          "otpDelivery": null,
+          "inlineBiometricInput": false
+        }
+      }
+    },
+    "currentStep": {
+      "id": "subject",
+      "type": "other_document",
+      "title": "Other document",
+      "description": "",
+      "maximumAttempts": 3,
+      "configuration": {
+        "requiredFields": [],
+        "acceptedDocuments": [],
+        "extractFields": [],
+        "checks": [],
+        "proofOfAddress": false,
+        "geolocation": false
+      },
+      "inputContract": {
+        "version": 1,
+        "stepId": "subject",
+        "toolType": "other_document",
+        "presentation": {
+          "title": "Other document",
+          "description": ""
+        },
+        "evidenceRequirements": [],
+        "eligibleEvidenceStepIds": [
+          "subject"
+        ],
+        "faceReferenceOptions": null,
+        "validationMode": "strict",
+        "fields": [],
+        "requiredFields": [],
+        "intrinsicRequiredFields": [],
+        "uploads": {
+          "enabled": true,
+          "required": true,
+          "submitField": "assetIds",
+          "uploadField": "file",
+          "stepId": "subject",
+          "slots": [
+            "front",
+            "back",
+            "proof",
+            "selfie",
+            "other"
+          ],
+          "slotOptions": [
+            {
+              "value": "front",
+              "label": "Front"
+            },
+            {
+              "value": "back",
+              "label": "Back"
+            },
+            {
+              "value": "proof",
+              "label": "Proof of address"
+            },
+            {
+              "value": "selfie",
+              "label": "Selfie"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ],
+          "mimeTypes": [
+            "application/pdf",
+            "image/png",
+            "image/jpeg"
+          ],
+          "maxBytes": 10485760,
+          "maxFiles": 5,
+          "maxAttemptsPerSession": 30,
+          "documentTypes": [
+            "nin",
+            "drivers_license",
+            "passport",
+            "voter_card",
+            "national_id",
+            "cac_certificate",
+            "memorandum",
+            "tax_certificate",
+            "utility_bill",
+            "bank_statement",
+            "tenancy_agreement",
+            "other"
+          ],
+          "documentTypeOptions": [
+            {
+              "value": "nin",
+              "label": "NIN"
+            },
+            {
+              "value": "drivers_license",
+              "label": "Driver’s licence"
+            },
+            {
+              "value": "passport",
+              "label": "International passport"
+            },
+            {
+              "value": "voter_card",
+              "label": "Voter’s card"
+            },
+            {
+              "value": "national_id",
+              "label": "National ID"
+            },
+            {
+              "value": "cac_certificate",
+              "label": "CAC certificate"
+            },
+            {
+              "value": "memorandum",
+              "label": "Memorandum of association"
+            },
+            {
+              "value": "tax_certificate",
+              "label": "Tax certificate"
+            },
+            {
+              "value": "utility_bill",
+              "label": "Utility bill"
+            },
+            {
+              "value": "bank_statement",
+              "label": "Bank statement"
+            },
+            {
+              "value": "tenancy_agreement",
+              "label": "Tenancy agreement"
+            },
+            {
+              "value": "other",
+              "label": "Other document"
+            }
+          ],
+          "documentTypeRequired": false,
+          "evidenceMode": "uploaded"
+        },
+        "backendReferences": null,
+        "submission": {
+          "method": "POST",
+          "path": "/workflow-sessions/:id/steps",
+          "stepId": "subject",
+          "inputField": "input",
+          "inputMaxProperties": 30,
+          "requiredEnvelopeFields": [
+            "revision",
+            "stepId",
+            "idempotencyKey",
+            "input"
+          ],
+          "consentRequired": false,
+          "scenario": {
+            "source": "none",
+            "customerEditable": false
+          },
+          "testOnly": true
+        },
+        "configurationSchema": {
+          "requiredFields": {
+            "type": "multi_select",
+            "options": [],
+            "customFields": {
+              "type": "text",
+              "maxLength": 2000,
+              "namePattern": "^[a-z][a-zA-Z0-9_]{0,49}$",
+              "maxConfiguredFields": 30,
+              "forbiddenNames": [
+                "detailLevel",
+                "registrationType",
+                "assetIds",
+                "documentType",
+                "image",
+                "selfieImage",
+                "sourceImage",
+                "targetImage",
+                "sourceAssetId",
+                "targetAssetId",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "acceptedDocuments": {
+            "type": "multi_select",
+            "supported": true,
+            "options": [
+              {
+                "value": "nin",
+                "label": "NIN"
+              },
+              {
+                "value": "drivers_license",
+                "label": "Driver’s licence"
+              },
+              {
+                "value": "passport",
+                "label": "International passport"
+              },
+              {
+                "value": "voter_card",
+                "label": "Voter’s card"
+              },
+              {
+                "value": "national_id",
+                "label": "National ID"
+              },
+              {
+                "value": "cac_certificate",
+                "label": "CAC certificate"
+              },
+              {
+                "value": "memorandum",
+                "label": "Memorandum of association"
+              },
+              {
+                "value": "tax_certificate",
+                "label": "Tax certificate"
+              },
+              {
+                "value": "utility_bill",
+                "label": "Utility bill"
+              },
+              {
+                "value": "bank_statement",
+                "label": "Bank statement"
+              },
+              {
+                "value": "tenancy_agreement",
+                "label": "Tenancy agreement"
+              },
+              {
+                "value": "other",
+                "label": "Other document"
+              }
+            ]
+          },
+          "extractFields": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "checks": {
+            "type": "multi_select",
+            "supported": false,
+            "options": []
+          },
+          "proofOfAddress": {
+            "type": "boolean",
+            "supported": false
+          },
+          "geolocation": {
+            "type": "boolean",
+            "supported": false
+          },
+          "maximumAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "testScenario": {
+            "type": "select",
+            "supported": false,
+            "options": [],
+            "customerEditable": false
+          }
+        },
+        "execution": {
+          "source": "collected",
+          "recordedInputSupported": false,
+          "defaultTestScenario": null,
+          "verification": "collection_only",
+          "otpDelivery": null,
+          "inlineBiometricInput": false
+        }
+      }
+    },
+    "availableSubTools": [
+      {
+        "id": "subject",
+        "type": "other_document",
+        "title": "Other document",
+        "description": "",
+        "maximumAttempts": 3,
+        "configuration": {
+          "requiredFields": [],
+          "acceptedDocuments": [],
+          "extractFields": [],
+          "checks": [],
+          "proofOfAddress": false,
+          "geolocation": false
+        },
+        "inputContract": {
+          "version": 1,
+          "stepId": "subject",
+          "toolType": "other_document",
+          "presentation": {
+            "title": "Other document",
+            "description": ""
+          },
+          "evidenceRequirements": [],
+          "eligibleEvidenceStepIds": [
+            "subject"
+          ],
+          "faceReferenceOptions": null,
+          "validationMode": "strict",
+          "fields": [],
+          "requiredFields": [],
+          "intrinsicRequiredFields": [],
+          "uploads": {
+            "enabled": true,
+            "required": true,
+            "submitField": "assetIds",
+            "uploadField": "file",
+            "stepId": "subject",
+            "slots": [
+              "front",
+              "back",
+              "proof",
+              "selfie",
+              "other"
+            ],
+            "slotOptions": [
+              {
+                "value": "front",
+                "label": "Front"
+              },
+              {
+                "value": "back",
+                "label": "Back"
+              },
+              {
+                "value": "proof",
+                "label": "Proof of address"
+              },
+              {
+                "value": "selfie",
+                "label": "Selfie"
+              },
+              {
+                "value": "other",
+                "label": "Other"
+              }
+            ],
+            "mimeTypes": [
+              "application/pdf",
+              "image/png",
+              "image/jpeg"
+            ],
+            "maxBytes": 10485760,
+            "maxFiles": 5,
+            "maxAttemptsPerSession": 30,
+            "documentTypes": [
+              "nin",
+              "drivers_license",
+              "passport",
+              "voter_card",
+              "national_id",
+              "cac_certificate",
+              "memorandum",
+              "tax_certificate",
+              "utility_bill",
+              "bank_statement",
+              "tenancy_agreement",
+              "other"
+            ],
+            "documentTypeOptions": [
+              {
+                "value": "nin",
+                "label": "NIN"
+              },
+              {
+                "value": "drivers_license",
+                "label": "Driver’s licence"
+              },
+              {
+                "value": "passport",
+                "label": "International passport"
+              },
+              {
+                "value": "voter_card",
+                "label": "Voter’s card"
+              },
+              {
+                "value": "national_id",
+                "label": "National ID"
+              },
+              {
+                "value": "cac_certificate",
+                "label": "CAC certificate"
+              },
+              {
+                "value": "memorandum",
+                "label": "Memorandum of association"
+              },
+              {
+                "value": "tax_certificate",
+                "label": "Tax certificate"
+              },
+              {
+                "value": "utility_bill",
+                "label": "Utility bill"
+              },
+              {
+                "value": "bank_statement",
+                "label": "Bank statement"
+              },
+              {
+                "value": "tenancy_agreement",
+                "label": "Tenancy agreement"
+              },
+              {
+                "value": "other",
+                "label": "Other document"
+              }
+            ],
+            "documentTypeRequired": false,
+            "evidenceMode": "uploaded"
+          },
+          "backendReferences": null,
+          "submission": {
+            "method": "POST",
+            "path": "/workflow-sessions/:id/steps",
+            "stepId": "subject",
+            "inputField": "input",
+            "inputMaxProperties": 30,
+            "requiredEnvelopeFields": [
+              "revision",
+              "stepId",
+              "idempotencyKey",
+              "input"
+            ],
+            "consentRequired": false,
+            "scenario": {
+              "source": "none",
+              "customerEditable": false
+            },
+            "testOnly": true
+          },
+          "configurationSchema": {
+            "requiredFields": {
+              "type": "multi_select",
+              "options": [],
+              "customFields": {
+                "type": "text",
+                "maxLength": 2000,
+                "namePattern": "^[a-z][a-zA-Z0-9_]{0,49}$",
+                "maxConfiguredFields": 30,
+                "forbiddenNames": [
+                  "detailLevel",
+                  "registrationType",
+                  "assetIds",
+                  "documentType",
+                  "image",
+                  "selfieImage",
+                  "sourceImage",
+                  "targetImage",
+                  "sourceAssetId",
+                  "targetAssetId",
+                  "__proto__",
+                  "constructor",
+                  "prototype"
+                ]
+              }
+            },
+            "acceptedDocuments": {
+              "type": "multi_select",
+              "supported": true,
+              "options": [
+                {
+                  "value": "nin",
+                  "label": "NIN"
+                },
+                {
+                  "value": "drivers_license",
+                  "label": "Driver’s licence"
+                },
+                {
+                  "value": "passport",
+                  "label": "International passport"
+                },
+                {
+                  "value": "voter_card",
+                  "label": "Voter’s card"
+                },
+                {
+                  "value": "national_id",
+                  "label": "National ID"
+                },
+                {
+                  "value": "cac_certificate",
+                  "label": "CAC certificate"
+                },
+                {
+                  "value": "memorandum",
+                  "label": "Memorandum of association"
+                },
+                {
+                  "value": "tax_certificate",
+                  "label": "Tax certificate"
+                },
+                {
+                  "value": "utility_bill",
+                  "label": "Utility bill"
+                },
+                {
+                  "value": "bank_statement",
+                  "label": "Bank statement"
+                },
+                {
+                  "value": "tenancy_agreement",
+                  "label": "Tenancy agreement"
+                },
+                {
+                  "value": "other",
+                  "label": "Other document"
+                }
+              ]
+            },
+            "extractFields": {
+              "type": "multi_select",
+              "supported": false,
+              "options": []
+            },
+            "checks": {
+              "type": "multi_select",
+              "supported": false,
+              "options": []
+            },
+            "proofOfAddress": {
+              "type": "boolean",
+              "supported": false
+            },
+            "geolocation": {
+              "type": "boolean",
+              "supported": false
+            },
+            "maximumAttempts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "testScenario": {
+              "type": "select",
+              "supported": false,
+              "options": [],
+              "customerEditable": false
+            }
+          },
+          "execution": {
+            "source": "collected",
+            "recordedInputSupported": false,
+            "defaultTestScenario": null,
+            "verification": "collection_only",
+            "otpDelivery": null,
+            "inlineBiometricInput": false
+          }
+        }
+      }
+    ],
+    "actions": {
+      "canSubmit": true,
+      "canResume": true,
+      "canHandoff": false,
+      "canRecoverEvidence": false
+    },
+    "branding": {
+      "logoAssetId": null,
+      "logoUrl": null,
+      "displayName": "Synthetic SDK contract",
+      "logoAlt": "Company logo",
+      "textColor": "#171717",
+      "backgroundColor": "#FFFFFF",
+      "buttonTextColor": "#FFFFFF",
+      "buttonRadius": 12,
+      "buttonSize": "md",
+      "buttonRadiusPreset": "md",
+      "continueLabel": "Continue",
+      "submitLabel": "Submit",
+      "successTitle": "Completed",
+      "successMessage": "Your submission has been received.",
+      "failureTitle": "Unable to complete",
+      "failureMessage": "Please contact support.",
+      "privacyUrl": null,
+      "termsUrl": null,
+      "primaryColor": "#1D3EE3",
+      "secondaryColor": "#636673",
+      "accentColor": "#1D3EE2",
+      "neutralColor": "#F2F4FD",
+      "font": "Inter",
+      "buttonStyle": "filled",
+      "supportName": "",
+      "supportUrl": null
+    },
+    "settings": {
+      "aml": {
+        "enabled": false,
+        "sourceStepId": null
+      },
+      "fraud": {
+        "enabled": false,
+        "sourceStepId": null
+      },
+      "review": "automatic",
+      "timeoutMinutes": 30,
+      "uploadRetentionDays": null,
+      "dataRetentionDays": 90,
+      "consentText": "",
+      "consentVersion": "1",
+      "resume": true,
+      "multipleDevices": false,
+      "executionMode": "test"
+    },
+    "results": [],
+    "customerId": "690000000000000000000001",
+    "releaseId": "670100000000000000000002",
+    "executionMode": "test",
+    "providerChecks": [],
+    "containsSimulatedChecks": false,
+    "dataExpiresAt": "2099-04-01T00:00:00.000Z",
+    "dataPurgedAt": null,
+    "accessChannel": "native",
+    "backgroundResults": [],
+    "providerSubmission": null,
+    "draftInput": null
+  }
+}

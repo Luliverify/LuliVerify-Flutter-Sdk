@@ -6,10 +6,11 @@ options, validation requirements, and session progression.
 
 ## Credentials and workflow selection
 
-Obtain a publishable key and published release ID from your LuliVerify dashboard.
-The integration must permit the selected release. Use a release ID rather than a
-workflow or draft ID. Update the app’s release ID when choosing a newly published
-workflow version.
+Obtain a publishable key and a stable workflow ID from your LuliVerify dashboard.
+The integration must permit the target. New sessions follow the latest published
+version automatically; ongoing sessions keep their original version. Existing
+releaseId callers still work when an exact published version is required. Send
+exactly one workflowId or releaseId; drafts cannot be launched.
 
 Only publishable credentials belong in the app. Keep private account credentials,
 launch tickets, and session tokens out of source control and logs.
@@ -24,7 +25,7 @@ Future<LuliVerifyResult> startVerification(BuildContext context) {
   return LuliVerify.launch(
     context,
     publishableKey: 'YOUR_PUBLISHABLE_KEY',
-    releaseId: 'YOUR_PUBLISHED_RELEASE_ID',
+    workflowId: 'YOUR_STABLE_WORKFLOW_ID',
     customerReference: 'optional-customer-reference',
   );
 }
@@ -41,7 +42,7 @@ Native mode does not use a return URL.
 
 ## Configuration
 
-The launch API accepts `publishableKey`, `releaseId`, `customerReference`, `mode`,
+The launch API accepts `publishableKey`, exactly one of `workflowId`/`releaseId`, `customerReference`, `mode`,
 `returnUrl`, `apiBaseUrl`, `widgetOrigin`, and `httpClientFactory`. The
 [README configuration table](../README.md#launch-configuration) describes defaults
 and constraints. A customer reference is correlation metadata, not authentication.
@@ -64,7 +65,7 @@ Future<LuliVerifyResult> startHostedVerification(BuildContext context) {
   return LuliVerify.launch(
     context,
     publishableKey: 'YOUR_PUBLISHABLE_KEY',
-    releaseId: 'YOUR_PUBLISHED_RELEASE_ID',
+    workflowId: 'YOUR_STABLE_WORKFLOW_ID',
     mode: LuliVerifyPresentation.hostedWeb,
     returnUrl: Uri.parse('https://app.your-domain.example/verification-return'),
   );
@@ -104,8 +105,8 @@ LuliVerify result when making application access decisions.
 
 ## Results and closing
 
-The result includes a status, optional session ID, and optional sanitized error
-code. See the [result table](../README.md#results-callbacks-and-cancellation).
+The result includes a status, optional session/customer IDs, execution/simulation
+metadata, review state and a sanitized error code. Missing optional values remain null. See the [result table](../README.md#results-callbacks-and-cancellation).
 
 - Native results reflect the session’s completed, failed, cancelled, or expired
   status.
@@ -158,3 +159,52 @@ Prefer `LuliVerify.launch` for normal integration. For a custom presenter:
 
 The Dart API comments document parameters, return values, ownership, and failure
 behaviour for each public class/method. Generate the reference with `dart doc`.
+
+
+## Customers and server-authorized resume
+
+Published public launches automatically create a customer profile. The SDK exposes
+customerId when the backend returns it; it does not send a second create request.
+A public customerReference does not attach a run to an existing customer.
+
+For known customers, your authenticated merchant server supplies externalCustomerId
+or customerId when creating the native session. Pass its returned native grant to
+`LuliVerify.launchWithGrant`; use the same entry point with a fresh authorized grant
+for resume. `LuliVerify.launchHostedGrant` handles server-issued hosted launches.
+See the [server-grant example](../example/lib/server_grant_example.dart). Keep
+merchant credentials and customer selection on your server.
+
+Resume-enabled forms save allowed scalar drafts using the current revision. Sensitive
+fields, OTP/code values and image data are excluded and may need to be re-entered.
+Do not implement public resume from a session ID alone.
+
+## Mixed checks, review and recovery
+
+The backend chooses each check's source. One workflow can combine real provider
+checks and simulation. testOnly means the entire run is simulated; false does not
+mean every check is real. The SDK follows each contract and never silently replaces
+a failing provider with simulation. Simulated OTP sends no message, and simulated
+liveness is not real liveness. Completion and manual-review approval are separate;
+a completed run can still display “Submitted for review”. Always confirm final
+results on your server or through a verified webhook.
+
+After an uncertain submission, refresh. The SDK retains the original request/key
+in memory and offers an explicit retry only when authoritative state permits it.
+It blocks a fresh paid attempt. If the process dies and the original body is lost,
+merchant-assisted recovery may be required. No private input is persisted locally.
+
+## Branding and location
+
+The SDK consumes the backend's supported fonts, styles, sizes, corner presets,
+color roles and logo within its own route. Legacy numeric radius and absent fields
+remain supported. PDF logo conversion happens on the backend, not on the phone.
+
+Address workflows with coordinate fields offer foreground GPS capture. Add Android
+coarse/fine permissions and iOS when-in-use usage text as shown in the
+[README setup](../README.md#optional-native-address-location). No background tracking
+is requested. Validate permission denial, settings recovery and capture on physical
+devices before release.
+
+For layer ownership, compatibility and fixture provenance, read
+[SDK architecture](architecture.md). Optional `/version` diagnostics identify the
+backend without authenticating or blocking a workflow.

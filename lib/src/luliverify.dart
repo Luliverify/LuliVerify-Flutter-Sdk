@@ -1,3 +1,5 @@
+import 'features/session/session_metadata.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -60,6 +62,12 @@ final class LuliVerifyResult {
     this.sessionId,
     this.testOnly,
     this.errorCode,
+    this.customerId,
+    this.executionMode,
+    this.containsSimulatedChecks,
+    this.verificationOutcome,
+    this.review,
+    this.providerChecks = const [],
   });
 
   /// Reason the SDK returned control to the host application.
@@ -70,13 +78,16 @@ final class LuliVerifyResult {
   /// An identifier is not a credential and cannot restore session access.
   final String? sessionId;
 
-  /// Session environment flag, or null when launch metadata was unavailable.
-  ///
-  /// Consult the integration’s environment settings when interpreting this metadata.
+  /// True when all selected services are simulated; null when unavailable.
+  /// False can still describe a mixed real/simulated workflow.
   final bool? testOnly;
 
   /// Sanitized SDK error category when available; excludes provider payloads.
   final String? errorCode;
+  final String? customerId, executionMode, verificationOutcome;
+  final bool? containsSimulatedChecks;
+  final LuliVerifyReview? review;
+  final List<String> providerChecks;
 }
 
 /// Primary entry point for native and hosted workflow verification.
@@ -92,8 +103,7 @@ abstract final class LuliVerify {
   /// SDK-owned route and theme; no host-authored SDK screen is required.
   ///
   /// [publishableKey] must be an issued creation-only key that permits [releaseId],
-  /// the published release ID (not a workflow/draft ID). Changes require publishing
-  /// and supplying the replacement release. [customerReference] is optional,
+  /// the published release ID (not a workflow/draft ID). Use workflowId for the latest publication or releaseId to pin an exact version. [customerReference] is optional,
   /// 1–150 characters when provided, and is correlation rather than authentication.
   ///
   /// [mode] defaults to native UI. Hosted mode opens the external browser and
@@ -116,7 +126,8 @@ abstract final class LuliVerify {
   static Future<LuliVerifyResult> launch(
     BuildContext context, {
     required String publishableKey,
-    required String releaseId,
+    String? releaseId,
+    String? workflowId,
     LuliVerifyPresentation mode = LuliVerifyPresentation.nativeUi,
     Uri? apiBaseUrl,
     String? customerReference,
@@ -129,6 +140,75 @@ abstract final class LuliVerify {
       apiBaseUrl: apiBaseUrl ?? Uri.parse('https://luli-api.luliverify.io'),
       presentation: mode,
     );
+    if ((releaseId == null) == (workflowId == null)) {
+      throw ArgumentError('Send exactly one workflowId or releaseId.');
+    }
+    return _open(
+      context,
+      config: config,
+      publishableKey: publishableKey,
+      releaseId: releaseId,
+      workflowId: workflowId,
+      customerReference: customerReference,
+      returnUrl: returnUrl,
+      widgetOrigin: widgetOrigin,
+      httpClientFactory: httpClientFactory,
+    );
+  }
+
+  /// Opens a server-issued native grant without placing merchant credentials on-device.
+  /// Also used to continue a server-authorized resume of the same pinned session.
+  static Future<LuliVerifyResult> launchWithGrant(
+    BuildContext context, {
+    required LuliVerifyNativeGrant grant,
+    Uri? apiBaseUrl,
+    http.Client Function()? httpClientFactory,
+  }) {
+    if (_launching) throw StateError('A LuliVerify flow is already open.');
+    return _open(
+      context,
+      config: LuliVerifyConfig(
+        apiBaseUrl: apiBaseUrl ?? Uri.parse('https://luli-api.luliverify.io'),
+      ),
+      serverGrant: grant,
+      httpClientFactory: httpClientFactory,
+    );
+  }
+
+  /// Opens a merchant-issued hosted grant. Return links remain advisory navigation.
+  static Future<LuliVerifyResult> launchHostedGrant(
+    BuildContext context, {
+    required LuliVerifyHostedGrant grant,
+    required Uri returnUrl,
+    Uri? widgetOrigin,
+    Uri? apiBaseUrl,
+  }) {
+    if (_launching) throw StateError('A LuliVerify flow is already open.');
+    return _open(
+      context,
+      config: LuliVerifyConfig(
+        apiBaseUrl: apiBaseUrl ?? Uri.parse('https://luli-api.luliverify.io'),
+        presentation: LuliVerifyPresentation.hostedWeb,
+      ),
+      hostedGrant: grant,
+      returnUrl: returnUrl,
+      widgetOrigin: widgetOrigin,
+    );
+  }
+
+  static Future<LuliVerifyResult> _open(
+    BuildContext context, {
+    required LuliVerifyConfig config,
+    String? publishableKey,
+    String? releaseId,
+    String? workflowId,
+    String? customerReference,
+    Uri? returnUrl,
+    Uri? widgetOrigin,
+    http.Client Function()? httpClientFactory,
+    LuliVerifyNativeGrant? serverGrant,
+    LuliVerifyHostedGrant? hostedGrant,
+  }) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     _launching = true;
     try {
@@ -149,6 +229,9 @@ abstract final class LuliVerify {
                         config: config,
                         publishableKey: publishableKey,
                         releaseId: releaseId,
+                        workflowId: workflowId,
+                        serverGrant: serverGrant,
+                        hostedGrant: hostedGrant,
                         customerReference: customerReference,
                         returnUrl: returnUrl,
                         httpClientFactory: httpClientFactory,
@@ -177,15 +260,20 @@ abstract final class LuliVerify {
 class _LaunchScreen extends StatefulWidget {
   const _LaunchScreen({
     required this.config,
-    required this.publishableKey,
-    required this.releaseId,
+    this.publishableKey,
+    this.releaseId,
+    this.workflowId,
+    this.serverGrant,
+    this.hostedGrant,
     required this.widgetOrigin,
     this.customerReference,
     this.returnUrl,
     this.httpClientFactory,
   });
   final LuliVerifyConfig config;
-  final String publishableKey, releaseId;
+  final String? publishableKey, releaseId, workflowId;
+  final LuliVerifyNativeGrant? serverGrant;
+  final LuliVerifyHostedGrant? hostedGrant;
   final String? customerReference;
   final Uri? returnUrl;
   final Uri widgetOrigin;
@@ -203,6 +291,7 @@ class _LaunchState extends State<_LaunchScreen> {
   LuliVerifyHostedLaunch? _hosted;
   String? _sessionId, _errorCode;
   bool? _testOnly;
+  LuliVerifySessionMetadata? _launchMetadata;
   bool _closing = false;
   @override
   void initState() {
@@ -215,29 +304,45 @@ class _LaunchState extends State<_LaunchScreen> {
   /// No automatic retry is safe after an ambiguous one-use ticket exchange.
   Future<void> _start() async {
     try {
-      _pendingClient = widget.httpClientFactory?.call() ?? http.Client();
+      if (widget.serverGrant == null && widget.hostedGrant == null) {
+        _pendingClient = widget.httpClientFactory?.call() ?? http.Client();
+      }
       final nonce = List.generate(
         24,
         (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
       ).join();
-      final data = await LuliVerifyNativeSessionTransport.createLaunch(
-        config: widget.config,
-        publishableKey: widget.publishableKey,
-        releaseId: widget.releaseId,
-        idempotencyKey: nonce,
-        customerReference: widget.customerReference,
-        returnUrl: widget.returnUrl,
-        client: _pendingClient,
-      );
+      final data = widget.serverGrant != null
+          ? <String, Object?>{
+              ...widget.serverGrant!.metadata.raw,
+              'sessionId': widget.serverGrant!.sessionId,
+              'testOnly': widget.serverGrant!.metadata.testOnly,
+            }
+          : widget.hostedGrant != null
+          ? widget.hostedGrant!.consume()
+          : await LuliVerifyNativeSessionTransport.createLaunch(
+              config: widget.config,
+              publishableKey: widget.publishableKey!,
+              releaseId: widget.releaseId,
+              workflowId: widget.workflowId,
+              idempotencyKey: nonce,
+              customerReference: widget.customerReference,
+              returnUrl: widget.returnUrl,
+              client: _pendingClient,
+            );
       _pendingClient = null;
       if (!mounted) return;
       _sessionId = data['sessionId'] as String;
-      _testOnly = data['testOnly'] as bool;
+      _launchMetadata = LuliVerifySessionMetadata.fromJson(
+        {...data}
+          ..remove('ticket')
+          ..remove('launchUrl'),
+      );
+      _testOnly = data['testOnly'] as bool?;
       if (widget.config.presentation == LuliVerifyPresentation.nativeUi) {
         _pendingClient = widget.httpClientFactory?.call() ?? http.Client();
         final transport = await LuliVerifyNativeSessionTransport.connect(
           config: widget.config,
-          grant: LuliVerifyNativeGrant.fromJson(data),
+          grant: widget.serverGrant ?? LuliVerifyNativeGrant.fromJson(data),
           client: _pendingClient,
         );
         _pendingClient = null;
@@ -249,8 +354,8 @@ class _LaunchState extends State<_LaunchScreen> {
         _controller = LuliVerifySessionController(
           sessionId: transport.sessionId,
           transport: transport,
+          initialSession: transport.initialSession,
         );
-        await _controller!.refresh();
       } else {
         _hosted = LuliVerifyHostedLaunch(
           launchUrl: Uri.parse(data['launchUrl'] as String),
@@ -285,11 +390,18 @@ class _LaunchState extends State<_LaunchScreen> {
 
   /// Closes the SDK route with advisory, sanitized session/navigation metadata.
   void _finish(LuliVerifyResultStatus status) {
+    final metadata = _controller?.session?.metadata ?? _launchMetadata;
     Navigator.of(context).pop(
       LuliVerifyResult(
         status: status,
         sessionId: _sessionId,
-        testOnly: _testOnly,
+        testOnly: metadata?.testOnly ?? _testOnly,
+        customerId: metadata?.customerId ?? _launchMetadata?.customerId,
+        executionMode: metadata?.executionMode,
+        containsSimulatedChecks: metadata?.containsSimulatedChecks,
+        verificationOutcome: metadata?.verificationOutcome,
+        review: metadata?.review,
+        providerChecks: metadata?.providerChecks ?? const [],
         errorCode: _errorCode,
       ),
     );

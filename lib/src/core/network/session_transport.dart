@@ -22,3 +22,12 @@ abstract interface class LuliVerifySessionTransport {
   /// Disposal itself must not be presented as confirmed remote cancellation.
   void dispose();
 }
+
+/// Optional draft capability; existing custom transports remain source-compatible.
+abstract interface class LuliVerifyDraftTransport {
+  Future<LuliVerifySession> saveInput({
+    required int revision,
+    required String stepId,
+    required Map<String, Object?> input,
+  });
+}

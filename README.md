@@ -6,7 +6,7 @@ website in the device’s browser.
 
 LuliVerify supplies the workflow order, available steps, field labels, options,
 validation rules, evidence requirements, and session state. The app supplies a
-publishable key and **published release ID**; it does not rebuild the workflow.
+publishable key and **stable workflow ID or published release ID**; it does not rebuild the workflow.
 
 ## Contents
 
@@ -45,20 +45,25 @@ localizations on its route; your application theme is not replaced.
 Have these values ready from your LuliVerify dashboard:
 
 - A **publishable key** for your integration.
-- The **release ID** of the published workflow you want to launch.
+- A **stable workflow ID** (latest publication) or an explicit **release ID** (pinned publication).
 - For hosted mode, your registered HTTPS return URL and the App Link / Universal
   Link configuration for your application and domain.
 
-The publishable key must permit that release. Use a release ID, not a workflow
-or draft ID. A published release represents a specific workflow configuration;
-when you choose a newly published version, update the release ID used by the app.
+The publishable key must permit the target. Use workflowId when new sessions should
+follow future publications automatically, or releaseId to pin an exact published
+version. Send exactly one. Existing sessions retain their original version.
 
 Use only the publishable key in your application. Keep private account credentials
 and signing secrets out of the app and its configuration files.
 
 ## Install
 
-Install from pub.dev:
+This branch contains development version **0.2.0-dev.1**. Publishing to pub.dev is
+separate from pushing this repository. Until that version is published, test using
+a local path dependency or a reviewed Git commit. The previously documented
+pub.dev development version remains installable separately:
+
+Install the earlier pub.dev version (it does not include the updates below):
 
 ```sh
 flutter pub add luliverify_flutter:^0.1.0-dev.1
@@ -111,7 +116,7 @@ Future<LuliVerifyResult> verifyCustomer(BuildContext context) {
   return LuliVerify.launch(
     context,
     publishableKey: 'YOUR_PUBLISHABLE_KEY',
-    releaseId: 'YOUR_PUBLISHED_RELEASE_ID',
+    workflowId: 'YOUR_STABLE_WORKFLOW_ID',
     customerReference: 'your-customer-reference', // Optional correlation value.
   );
 }
@@ -134,7 +139,8 @@ own UI afterwards. Native mode does not use a return URL.
 | Argument | Required/default | Meaning |
 | --- | --- | --- |
 | `publishableKey` | Required | Issued `lv_pk_…` creation-only key; must allow the release. Never a private merchant key. |
-| `releaseId` | Required | Published release ID, a 24-character lowercase hexadecimal identifier. |
+| `workflowId` | Exactly one target | Stable workflow ID; new sessions use the latest publication. |
+| `releaseId` | Exactly one target | Explicit published release; keeps existing callers compatible. |
 | `mode` | `LuliVerifyPresentation.nativeUi` | Native screens or `LuliVerifyPresentation.hostedWeb`. No automatic fallback. |
 | `customerReference` | Optional | 1–150 characters when supplied. Correlation only; not authentication or an authorization claim. |
 | `apiBaseUrl` | `https://luli-api.luliverify.io` | Compatible HTTPS API base; no credentials, query, or fragment. |
@@ -149,7 +155,7 @@ result when the screen closes. Do not rely on receiving an error result for ever
 programming error: for example, concurrent launches throw `StateError`.
 
 Branding comes from your LuliVerify workflow settings, including `displayName`, supported
-primary colour, button radius, action labels, and privacy/terms/support links.
+font, logo, color roles, six button styles, size/radius presets, action labels and privacy/terms/support links. See [architecture and compatibility](doc/architecture.md) for fallbacks and accessibility behavior.
 Geist is bundled; Lucide outline icons and SDK-owned controls supply the default
 appearance. Invalid/low-contrast accent colours fall back to the SDK
 colour. The main launch API has no independent theme or locale argument; current
@@ -165,7 +171,7 @@ Future<LuliVerifyResult> verifyInBrowser(BuildContext context) {
   return LuliVerify.launch(
     context,
     publishableKey: 'YOUR_PUBLISHABLE_KEY',
-    releaseId: 'YOUR_PUBLISHED_RELEASE_ID',
+    workflowId: 'YOUR_STABLE_WORKFLOW_ID',
     mode: LuliVerifyPresentation.hostedWeb,
     returnUrl: Uri.parse('https://app.your-domain.example/verification-return'),
   );
@@ -334,6 +340,77 @@ launch attempt; it is not resume-by-session-ID.
   asset IDs. Follow the returned recovery action when evidence expires.
 - Follow the available actions and field requirements supplied by LuliVerify.
   The SDK keeps presentation and workflow progression aligned with that session.
+
+
+## Customers, server grants and advisory results
+
+Published verifications create customer profiles automatically. Public launches
+receive their own profiles; do not add a customer-creation call to the SDK.
+`session.customerId` and `result.customerId` expose the returned ID when available.
+`customerReference` never selects an existing profile.
+
+For a repeat authenticated customer, your own backend calls the merchant native
+launch endpoint with `externalCustomerId` (or our customerId), the chosen workflow
+target and its server-held merchant key. Give the app only the returned native grant:
+
+```dart
+final result = await LuliVerify.launchWithGrant(
+  context,
+  grant: LuliVerifyNativeGrant.fromJson(dataFromYourAuthenticatedBackend),
+);
+```
+
+Use the same entry point for a server-authorized resume grant. For a server-issued
+hosted grant use `launchHostedGrant` with `LuliVerifyHostedGrant.fromJson(data)`
+and your registered HTTPS return URL. See `example/lib/server_grant_example.dart`.
+Never bundle X-Merchant-Key, dashboard credentials or a public resume-by-ID mechanism.
+
+Result/session metadata exposes executionMode, providerChecks, containsSimulatedChecks,
+verificationOutcome and review when available. `testOnly:false` can still mean
+mixed real/simulated checks. Completion and app return callbacks remain advisory;
+only your merchant backend or validated webhook may determine approval. Manual
+review is shown separately. Ordinary simulated checks use the backend default or
+workflow-pinned outcome without a customer outcome picker.
+
+After an uncertain submission, refresh first. The SDK retains the original request
+in memory and offers an explicit same-key retry only when allowed. It will not
+silently issue a fresh paid attempt. If the app process and original request are
+lost, merchant assistance may be required to recover a claimed provider attempt.
+
+Resume-enabled flows autosave allowed non-sensitive scalar answers. Sensitive
+fields, OTP/code/image/token values and evidence bytes are not persisted as drafts.
+These values may need re-entry. Disposing/erasing access clears transient state.
+
+Optional deployment diagnostics are available through
+`LuliVerifyNativeSessionTransport.deployment(config: config)`; unknown versions do
+not prevent verification. Existing `/workflow-sessions` routes remain in use;
+`/verifications` is a dashboard API, not a replacement mobile execution path.
+
+### Optional native address location
+
+When latitude/longitude fields are required by the workflow, the native screen
+offers a foreground-only location action. It requests permission after a tap and
+handles disabled services, denial, permanent denial, cancellation and a deadline.
+No background tracking is used. Configure the following **only if your app uses
+native location workflows**:
+
+Android manifest:
+```xml
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+```
+
+iOS Info.plist:
+```xml
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Your location is used when you choose address verification.</string>
+```
+
+For iOS foreground-only builds, configure `BYPASS_PERMISSION_LOCATION_ALWAYS=1`
+for Swift Package Manager, or the matching geolocator_apple preprocessor flag in
+your Podfile. See the [maintainer's plugin setup](https://pub.dev/packages/geolocator).
+This package does not request background/always location. An advanced presenter can
+inject a `LuliVerifyLocationAdapter` into `LuliVerifySessionScreen`.
 
 ## Advanced APIs and resource ownership
 

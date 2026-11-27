@@ -58,6 +58,12 @@ void main() {
             ),
           );
         await font.load();
+        await (FontLoader('packages/luliverify_flutter/Inter')..addFont(
+              rootBundle.load(
+                'packages/luliverify_flutter/assets/fonts/Inter.ttf',
+              ),
+            ))
+            .load();
         final icons = FontLoader('packages/lucide_icons_flutter/Lucide')
           ..addFont(
             rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
@@ -106,6 +112,7 @@ void main() {
           expect(find.text('Company registration number'), findsOneWidget);
           // The custom selection sheet uses exactly the server options.
           await tester.ensureVisible(find.text('Basic'));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Basic'));
           await tester.pumpAndSettle();
           expect(find.text('Advanced'), findsOneWidget);

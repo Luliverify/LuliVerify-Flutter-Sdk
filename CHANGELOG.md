@@ -1,3 +1,15 @@
+## 0.2.0-dev.1 (repository development update)
+
+- Add stable workflow targets while preserving explicit release launches.
+- Add managed native/hosted server-grant entry points for known customers and resume.
+- Expose optional customer, execution, source, review and deployment metadata.
+- Use per-step simulation rules and backend-default outcomes; retain exact pending
+  requests for explicit safe retries rather than issuing fresh paid attempts.
+- Add serialized resume-enabled non-sensitive drafts and foreground location.
+- Expand scoped branding, bundled licensed fonts, logo handling and pending-review UI.
+- Add current backend contract fixtures and compatibility/permission tests.
+- Pub.dev publication is separate; no provider liveness/production claim is implied.
+
 # Changelog
 
 ## 0.1.0-dev.1

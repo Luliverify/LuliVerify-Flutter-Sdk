@@ -1,3 +1,8 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'session_branding.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -6,6 +11,35 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// Geist and custom controls provide the default appearance. Host application
 /// themes remain unchanged when using the managed launcher.
 abstract final class LuliVerifyDesign {
+  static bool _licensesRegistered = false;
+  static void _registerLicenses() {
+    if (_licensesRegistered) return;
+    _licensesRegistered = true;
+    LicenseRegistry.addLicense(() async* {
+      for (final entry in {
+        'Geist': 'OFL.txt',
+        'Inter': 'Inter-OFL.txt',
+        'Roboto': 'Roboto-OFL.txt',
+        'DM Sans': 'DM Sans-OFL.txt',
+        'Manrope': 'Manrope-OFL.txt',
+      }.entries) {
+        yield LicenseEntryWithLineBreaks(
+          ['LuliVerify ${entry.key} font'],
+          await rootBundle.loadString(
+            'packages/luliverify_flutter/assets/fonts/${entry.value}',
+          ),
+        );
+      }
+    });
+  }
+
+  static Color inkColor(BuildContext c) =>
+      Theme.of(c).extension<LuliSessionBranding>()?.ink ?? ink;
+  static Color mutedColor(BuildContext c) =>
+      Theme.of(c).extension<LuliSessionBranding>()?.muted ?? muted;
+  static Color surfaceColor(BuildContext c) =>
+      Theme.of(c).extension<LuliSessionBranding>()?.surface ?? surface;
+
   /// Default LuliVerify accent colour used when LuliVerify branding is absent/unsafe.
   static const primary = Color(0xff1f3fe2);
 
@@ -26,43 +60,39 @@ abstract final class LuliVerifyDesign {
   /// Supports a valid six-digit primaryColor with adequate white-label contrast
   /// and buttonRadius from 0 to 32. Unsupported/unsafe values use SDK defaults.
   static ThemeData fromBranding(Map<String, Object?>? branding) {
-    final color = branding?['primaryColor'];
-    var accent = primary;
-    if (color is String && RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(color)) {
-      final candidate = Color(int.parse('ff${color.substring(1)}', radix: 16));
-      // Keep white button labels legible even for a misconfigured merchant theme.
-      if (1.05 / (candidate.computeLuminance() + .05) >= 4.5) {
-        accent = candidate;
-      }
-    }
-    final radius = branding?['buttonRadius'];
-    return theme(
-      accent: accent,
-      buttonRadius: radius is num && radius >= 0 && radius <= 32
-          ? radius.toDouble()
-          : 12,
-    );
+    final b = LuliSessionBranding.resolve(branding);
+    return theme(accent: b.primary, buttonRadius: b.radius, branding: b);
   }
 
   /// Builds the SDK’s light theme with [accent] and [buttonRadius].
   ///
   /// Advanced hosts may use this around low-level widgets. This factory does not
   /// validate arbitrary accents; use [fromBranding] for untrusted branding data.
-  static ThemeData theme({Color accent = primary, double buttonRadius = 12}) {
+  static ThemeData theme({
+    Color accent = primary,
+    double buttonRadius = 12,
+    LuliSessionBranding? branding,
+  }) {
+    _registerLicenses();
+    final b =
+        (branding ??
+                LuliSessionBranding.resolve(null)
+                    .copyWith(primary: accent, accent: accent))
+            .copyWith(radius: buttonRadius);
     final base = ThemeData(
       useMaterial3: false,
-      fontFamily: 'packages/luliverify_flutter/Geist',
-      scaffoldBackgroundColor: Colors.white,
+      fontFamily: b.fontFamily,
+      scaffoldBackgroundColor: b.background,
       colorScheme: ColorScheme.light(
         primary: accent,
-        secondary: accent,
-        surface: Colors.white,
-        onSurface: ink,
+        secondary: b.accent,
+        surface: b.background,
+        onSurface: b.ink,
         error: const Color(0xffae263b),
       ),
     );
     return base.copyWith(
-      extensions: [_LuliShape(buttonRadius)],
+      extensions: [_LuliShape(buttonRadius), b],
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -77,22 +107,24 @@ abstract final class LuliVerifyDesign {
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
           foregroundColor: accent,
-          textStyle: const TextStyle(
-            fontFamily: 'packages/luliverify_flutter/Geist',
+          textStyle: TextStyle(
+            fontFamily: b.fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
         ),
       ),
-      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
+      textTheme: base.textTheme.apply(bodyColor: b.ink, displayColor: b.ink),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xfff8f9fc),
+        fillColor: b.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 18,
         ),
-        labelStyle: const TextStyle(color: muted),
+        labelStyle: TextStyle(
+          color: LuliSessionBranding.legible(b.muted, b.surface),
+        ),
         floatingLabelStyle: TextStyle(
           color: accent,
           fontWeight: FontWeight.w500,
@@ -156,74 +188,122 @@ class LuliButton extends StatelessWidget {
   final bool secondary, busy;
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final radius = Theme.of(context).extension<_LuliShape>()?.radius ?? 12;
+    final theme = Theme.of(context);
+    final b =
+        theme.extension<LuliSessionBranding>() ??
+        LuliSessionBranding.resolve(null);
     final enabled = onPressed != null && !busy;
+    final style = secondary ? 'outlined' : b.buttonStyle;
+    final solid = ['filled', 'elevated', 'gradient'].contains(style);
+    final bg = !enabled
+        ? b.surface
+        : solid
+        ? theme.colorScheme.primary
+        : style == 'tonal'
+        ? Color.alphaBlend(
+            theme.colorScheme.primary.withValues(alpha: .12),
+            b.background,
+          )
+        : b.background;
+    final fg = LuliSessionBranding.legible(
+      !enabled
+          ? b.muted
+          : solid
+          ? b.buttonText
+          : theme.colorScheme.primary,
+      bg,
+    );
+    final radius = theme.extension<_LuliShape>()?.radius ?? b.radius;
+    Color gradientEnd(Color color) {
+      var c = color;
+      for (var i = 0; i < 8 && LuliSessionBranding.contrast(fg, c) < 4.5; i++) {
+        c = Color.alphaBlend(
+          (fg.computeLuminance() > .5 ? Colors.black : Colors.white).withValues(
+            alpha: .2,
+          ),
+          c,
+        );
+      }
+      return c;
+    }
+
     return Semantics(
       button: true,
       enabled: enabled,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 54),
+        constraints: const BoxConstraints(minHeight: 48),
         child: Material(
-          color: secondary
-              ? Colors.white
-              : enabled
-              ? accent
-              : LuliVerifyDesign.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radius),
-            side: secondary
-                ? const BorderSide(color: LuliVerifyDesign.border)
-                : BorderSide.none,
-          ),
+          color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(radius),
             onTap: enabled ? onPressed : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (busy) ...[
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: accent,
+              padding: EdgeInsets.symmetric(
+                vertical: b.buttonHeight < 48 ? (48 - b.buttonHeight) / 2 : 0,
+              ),
+              child: Container(
+                constraints: BoxConstraints(minHeight: b.buttonHeight),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: b.buttonHeight <= 40 ? 8 : 16,
+                ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(radius),
+                  border: style == 'outlined'
+                      ? Border.all(color: theme.colorScheme.primary)
+                      : null,
+                  gradient: style == 'gradient' && enabled
+                      ? LinearGradient(
+                          colors: [
+                            gradientEnd(theme.colorScheme.primary),
+                            gradientEnd(b.accent),
+                          ],
+                        )
+                      : null,
+                  boxShadow: style == 'elevated' && enabled
+                      ? [
+                          const BoxShadow(
+                            color: Color(0x22000000),
+                            offset: Offset(0, 2),
+                            blurRadius: 4,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (busy) ...[
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: fg,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    if (icon != null && !busy) ...[
+                      Icon(icon, size: 20, color: fg),
+                      const SizedBox(width: 10),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.4,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
                   ],
-                  if (icon != null && !busy) ...[
-                    Icon(
-                      icon,
-                      size: 20,
-                      color: secondary
-                          ? LuliVerifyDesign.ink
-                          : enabled
-                          ? Colors.white
-                          : LuliVerifyDesign.muted,
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: secondary
-                            ? LuliVerifyDesign.ink
-                            : enabled
-                            ? Colors.white
-                            : LuliVerifyDesign.muted,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -250,7 +330,9 @@ class LuliNotice extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        color: error ? const Color(0xfffff1f2) : LuliVerifyDesign.surface,
+        color: error
+            ? const Color(0xfffff1f2)
+            : LuliVerifyDesign.surfaceColor(context),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -393,8 +475,8 @@ class LuliSelect extends FormField<String> {
                              style: TextStyle(
                                fontSize: 16,
                                color: state.value == null
-                                   ? LuliVerifyDesign.muted
-                                   : LuliVerifyDesign.ink,
+                                   ? LuliVerifyDesign.mutedColor(state.context)
+                                   : LuliVerifyDesign.inkColor(state.context),
                              ),
                            ),
                          ),

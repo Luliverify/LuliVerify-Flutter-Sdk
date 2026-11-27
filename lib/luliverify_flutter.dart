@@ -20,3 +20,8 @@ export 'src/platform/evidence_picker.dart';
 export 'src/presentation/hosted/hosted_launch.dart';
 export 'src/features/session/workflow_session.dart';
 export 'src/features/session/session_controller.dart';
+
+export 'src/features/session/session_metadata.dart';
+export 'src/platform/location_adapter.dart';
+
+export 'src/core/contracts/deployment_info.dart';

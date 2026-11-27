@@ -90,10 +90,10 @@ class _IntroRow extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               description,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: LuliVerifyDesign.muted,
+                color: LuliVerifyDesign.mutedColor(context),
               ),
             ),
           ],
@@ -110,12 +110,16 @@ class LuliTerminalView extends StatelessWidget {
     super.key,
     required this.expired,
     required this.completed,
+    this.pendingReview = false,
+    this.executionNotice,
     required this.cancelled,
     required this.onClose,
   });
 
   /// LuliVerify/local lifecycle indicators selecting the terminal message.
   final bool expired, completed, cancelled;
+  final bool pendingReview;
+  final String? executionNotice;
 
   /// Host action invoked by Return to app; does not itself authorize or resume.
   final VoidCallback onClose;
@@ -139,7 +143,7 @@ class LuliTerminalView extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: LuliVerifyDesign.surface,
+                      color: LuliVerifyDesign.surfaceColor(context),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Icon(
@@ -149,7 +153,7 @@ class LuliTerminalView extends StatelessWidget {
                           ? LucideIcons.clock
                           : LucideIcons.circleAlert,
                       size: 40,
-                      color: LuliVerifyDesign.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -158,7 +162,9 @@ class LuliTerminalView extends StatelessWidget {
                   expired
                       ? 'Let’s start again'
                       : completed
-                      ? 'Verification submitted'
+                      ? (pendingReview
+                            ? 'Submitted for review'
+                            : 'Verification submitted')
                       : cancelled
                       ? 'Verification cancelled'
                       : 'We couldn’t finish',
@@ -174,14 +180,21 @@ class LuliTerminalView extends StatelessWidget {
                   expired
                       ? 'This verification session has expired. Return to the app to begin a new session.'
                       : completed
-                      ? 'Your information has been submitted. The business will confirm the final outcome.'
+                      ? (pendingReview
+                            ? 'Your information has been submitted for review. The business will confirm the final outcome.'
+                            : 'Your information has been submitted. The business will confirm the final outcome.')
                       : 'Return to the app when you’re ready to try again, or contact the business for help.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     height: 1.6,
-                    color: LuliVerifyDesign.muted,
+                    color: LuliVerifyDesign.mutedColor(context),
                   ),
                 ),
+                if (executionNotice != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Text(executionNotice!),
+                  ),
                 const SizedBox(height: 48),
                 const Spacer(),
                 LuliButton(label: 'Return to app', onPressed: onClose),

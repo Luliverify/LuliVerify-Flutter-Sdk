@@ -5,7 +5,7 @@ Use this application to try the SDK’s native and hosted presentations. It call
 
 ## Run
 
-Have your LuliVerify publishable key and permitted workflow release ID ready.
+Have your LuliVerify publishable key and permitted stable workflow ID or pinned release ID ready.
 From the repository root:
 
 ```sh
@@ -17,7 +17,7 @@ flutter run
 
 Select an available Android or iOS device, then enter your credentials on the
 example screen. Use a publishable key, not a private account key. Choose the
-published release ID rather than a workflow/draft ID.
+stable workflow ID for latest-publication launches. Turn on “Pin an exact published release” to use a release ID. Draft IDs are not launch targets.
 
 ## Optional configuration file
 
@@ -26,7 +26,7 @@ Prepopulate the fields with a local Dart-define file:
 ```json
 {
   "PUBLISHABLE_KEY": "YOUR_PUBLISHABLE_KEY",
-  "RELEASE_ID": "YOUR_PUBLISHED_RELEASE_ID",
+  "WORKFLOW_ID": "YOUR_STABLE_WORKFLOW_ID",
   "API_BASE_URL": "https://luli-api.luliverify.io",
   "RETURN_URL": "https://app.your-domain.example/verification-return"
 }
@@ -91,3 +91,19 @@ flutter build ios --simulator --debug
 The iOS build requires macOS/Xcode. Add your local Dart-define file to a build
 command if you want prefilled fields. Run `flutter test` from the package root
 for SDK contract, transport, UI, and callback tests.
+
+## Known customers and resume
+
+`lib/server_grant_example.dart` shows an authenticated merchant-server grant flow.
+The example never asks for a merchant secret. Existing RELEASE_ID Dart defines are
+still recognized as pinned releases when WORKFLOW_ID is absent. Returned customer
+and review metadata is advisory; do not grant account access from an SDK callback.
+
+## Foreground location
+
+The example declares Android coarse/fine location and iOS when-in-use usage text.
+It never requests background location. Build iOS foreground-only examples with
+`BYPASS_PERMISSION_LOCATION_ALWAYS=1 flutter build ios --simulator --debug` (SPM),
+or configure the corresponding plugin preprocessor flag for CocoaPods. An OS/device
+location prompt appears only on workflows with coordinates and after the user taps
+the location action. Test physical-device behavior before claiming readiness.
