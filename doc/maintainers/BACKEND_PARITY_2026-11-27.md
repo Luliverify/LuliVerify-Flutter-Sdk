@@ -1,6 +1,6 @@
 # Flutter/backend parity validation — 2026-11-27
 
-Package: `luliverify_flutter` **0.2.0-dev.1** (repository development release).
+Package: `luliverify_flutter` **0.2.0-dev.1** (published development release).
 Baseline SDK commit: `10e1485`. Backend source contract: `7d07651`.
 
 ## Delivered
@@ -49,9 +49,15 @@ branding and location denial/cancellation/timeout. The fixture generator imports
 pure backend contract functions: it does not load .env, bootstrap the server,
 connect to MongoDB or call a provider. All new fixture identifiers are synthetic.
 
-Package preflight from the clean implementation commit passed with zero warnings
-and one development-version increment hint. Publication is a separate command;
-record its confirmed outcome in the release record.
+Package preflight passed with zero warnings and one development-version increment
+hint. Published to pub.dev on 2026-11-27 from source commit `1f0f171` (release tag
+`v0.2.0-dev.1`). Registry confirmation and downloaded archive validation succeeded:
+37 runtime/font/guide files matched the tested source exactly, and the archive
+SHA-256 matched pub.dev metadata:
+`f91718d126faae70bf53f030cbfb4ccd8d00b3c50776af44da51ea4523adf78b`.
+
+Install: `flutter pub add luliverify_flutter:^0.2.0-dev.1`.
+Package: https://pub.dev/packages/luliverify_flutter/versions/0.2.0-dev.1.
 
 ## Acceptance boundaries
 
