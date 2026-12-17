@@ -17,6 +17,8 @@ import '../../features/session/workflow_session.dart';
 import '../../platform/evidence_picker.dart';
 import 'contract_form.dart';
 import 'selfie_capture_screen.dart';
+import 'challenge_screen.dart';
+import '../../features/camera_challenge/challenge.dart';
 import '../design/presentation_labels.dart';
 import '../design/session_states.dart';
 import '../design/luli_components.dart';
@@ -87,6 +89,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
       widget.locationAdapter ?? LuliVerifyDeviceLocation();
   void _answersChanged(Map<String, Object?> values) {
     _answers = Map.of(values);
+    if (_boundRevision != null || _uploading) return;
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(milliseconds: 650), () {
       if (mounted && widget.controller.canSaveDraft) {
@@ -131,6 +134,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
     }
   }
 
+  int? _boundRevision;
   String? _displayedStep;
   String? _slot;
   String? _documentType;
@@ -172,6 +176,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
       _stepId = null;
       _displayedStep = null;
       _assets.clear();
+      _boundRevision = null;
       _notified = null;
       _error = null;
       if (widget.controller.phase == LuliVerifySessionPhase.idle) {
@@ -370,10 +375,17 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                 _stepId = stepId;
                 _displayedStep = stepId;
                 _assets.clear();
+                _boundRevision = null;
                 _consent = false;
                 _slot = null;
                 _documentType = null;
               }
+              if (_boundRevision != null &&
+                  session.revision != _boundRevision) {
+                _assets.clear();
+                _boundRevision = null;
+              }
+              final challenge = offersChallenge(session, stepId);
               final contract = session.contracts[stepId]!;
               final attempts = jsonList(session.raw['results'])
                   .map(jsonObject)
@@ -386,6 +398,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
               if (_attemptStamp != stamp) {
                 _attemptStamp = stamp;
                 _assets.clear();
+                _boundRevision = null;
               }
               final branding = jsonObject(session.raw['branding']);
               final uploads = contract.uploads;
@@ -408,7 +421,9 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
               final simulatedLiveness =
                   contract.toolType == 'liveness' && contract.isSimulated;
               final unsupported =
-                  (contract.toolType == 'liveness' && !simulatedLiveness) ||
+                  (contract.toolType == 'liveness' &&
+                      !simulatedLiveness &&
+                      !challenge) ||
                   (execution['otpDelivery'] == 'not_integrated' &&
                       !contract.isSimulated);
               final scenario = jsonObject(contract.submission['scenario']);
@@ -630,21 +645,27 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                           spacing: 12,
                           runSpacing: 12,
                           children: [
+                            if (!challenge)
+                              LuliButton(
+                                secondary: true,
+                                onPressed: _uploading || !controller.canSubmit
+                                    ? null
+                                    : () => _capture(false),
+                                icon: LucideIcons.upload,
+                                label: 'Choose file',
+                              ),
                             LuliButton(
-                              secondary: true,
-                              onPressed: _uploading || !controller.canSubmit
-                                  ? null
-                                  : () => _capture(false),
-                              icon: LucideIcons.upload,
-                              label: 'Choose file',
-                            ),
-                            LuliButton(
-                              secondary: true,
-                              onPressed: _uploading || !controller.canSubmit
+                              secondary: !challenge,
+                              onPressed:
+                                  _uploading ||
+                                      !controller.canSubmit ||
+                                      (challenge && _assets.isNotEmpty)
                                   ? null
                                   : () => _capture(true),
                               icon: LucideIcons.camera,
-                              label: 'Take photo',
+                              label: challenge
+                                  ? 'Start camera check'
+                                  : 'Take photo',
                             ),
                           ],
                         ),
@@ -784,6 +805,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                                     session.revision,
                                   );
                                   _assets.clear();
+                                  _boundRevision = null;
                                 }),
                           child: const Text('Recapture expired evidence'),
                         ),
@@ -800,6 +822,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                                     final id = _assets[i];
                                     await widget.transport.removeFile(id);
                                     _assets.remove(id);
+                                    _boundRevision = null;
                                   }),
                           ),
                         ),
@@ -959,6 +982,54 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
       _error = null;
     });
     try {
+      final stepId = contract.stepId;
+      final challenge =
+          camera && _slot == 'selfie' && offersChallenge(session, stepId);
+      if (challenge) {
+        _draftTimer?.cancel();
+        await _savingDraft;
+        if (!mounted || !controller.canSubmit || _stepId != stepId) return;
+        final current = controller.session!;
+        if (!offersChallenge(current, stepId)) return;
+        while (mounted) {
+          final result = await Navigator.of(context).push<ChallengeResult>(
+            MaterialPageRoute(
+              builder: (_) => Theme(
+                data: LuliVerifyDesign.fromBranding(
+                  jsonObject(current.raw['branding']),
+                ),
+                child: ChallengeScreen(
+                  transport: widget.transport,
+                  stepId: stepId,
+                  revision: current.revision,
+                ),
+              ),
+            ),
+          );
+          if (!mounted ||
+              result == null ||
+              _stepId != stepId ||
+              controller.session?.revision != current.revision) {
+            return;
+          }
+          if (result.exit == CaptureExit.refresh) {
+            await controller.refresh();
+            return;
+          }
+          if (result.exit == CaptureExit.retry) continue;
+          if (result.exit == CaptureExit.selfie) break;
+          if (result.asset != null) {
+            setState(() {
+              _boundRevision = current.revision;
+              _assets
+                ..clear()
+                ..add(result.asset!);
+            });
+          }
+          return;
+        }
+        if (!mounted) return;
+      }
       final picked = await _picker.pick(
         contract: contract,
         camera: camera,
@@ -974,6 +1045,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
                 ),
               )
             : null,
+        assessmentFallback: challenge,
         testOnlyLiveness:
             contract.isSimulated && contract.toolType == 'liveness',
       );

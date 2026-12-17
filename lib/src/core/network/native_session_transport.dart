@@ -15,6 +15,9 @@ import '../../features/session/workflow_session.dart';
 import 'session_transport.dart';
 import '../../features/session/session_metadata.dart';
 
+import '../../features/camera_challenge/challenge.dart';
+part 'challenge_transport.dart';
+
 /// Memory-only, single-use authorization grant for a native session.
 ///
 /// Contains a private launch ticket, not a publishable or merchant key. Never log,
@@ -292,7 +295,7 @@ final class LuliVerifyNativeSessionTransport
         abortTrigger: abort,
       )..followRedirects = false;
       request.headers['Accept'] = 'application/json';
-      request.headers['User-Agent'] = 'LuliVerify-Flutter/0.2.0-dev.1';
+      request.headers['User-Agent'] = 'LuliVerify-Flutter/0.3.0-dev.1';
       if (publishableKey != null) {
         request.headers['X-Publishable-Key'] = publishableKey;
       }

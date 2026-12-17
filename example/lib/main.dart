@@ -74,6 +74,13 @@ class _LaunchPageState extends State<LaunchPage> {
                 'SDK integration example',
                 style: TextStyle(fontSize: 16, color: Color(0xff5d6375)),
               ),
+              if (!_hosted)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'To try the camera check, launch an Auto or Live workflow with camera assessment enabled.',
+                  ),
+                ),
               const SizedBox(height: 32),
               TextField(
                 controller: _key,

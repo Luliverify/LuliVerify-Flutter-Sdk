@@ -13,7 +13,7 @@ export 'src/core/config/luliverify_config.dart';
 export 'src/core/errors/luliverify_exception.dart';
 export 'src/core/contracts/input_contract.dart';
 export 'src/core/network/session_transport.dart';
-export 'src/core/network/native_session_transport.dart';
+export 'src/core/network/native_session_transport.dart' hide CameraRequests;
 export 'src/presentation/native/contract_form.dart';
 export 'src/presentation/native/session_screen.dart';
 export 'src/platform/evidence_picker.dart';

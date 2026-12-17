@@ -58,7 +58,9 @@ and signing secrets out of the app and its configuration files.
 
 ## Install
 
-Install development version **0.2.0-dev.1**:
+The camera challenge is in **0.3.0-dev.1** in this repository. Use the local checkout instructions below until that version is published. See the [camera guide](doc/camera-challenge.md) for setup and testing.
+
+For the previous published development version **0.2.0-dev.1**:
 
 ```sh
 flutter pub add luliverify_flutter:^0.2.0-dev.1
@@ -317,6 +319,12 @@ Do not automatically retry ambiguous launch/ticket exchanges or step submissions
 A ticket may already have been consumed or a mutation accepted. Advanced users
 should refresh after an uncertain mutation. A new call to `launch` creates a new
 launch attempt; it is not resume-by-session-ID.
+
+## Camera challenge assessment
+
+On opted-in Auto and Live steps the SDK guides two random actions, then submits one batch of camera frames. A passing assessment reuses the selected selfie. Customers can use an ordinary selfie if they cannot complete a prompt. Camera assessment does not approve a customer. Existing launch calls and hosted mode are unchanged.
+
+Rebuild your Android and iOS apps after upgrading. See [setup and physical device checks](doc/camera-challenge.md).
 
 ## Workflow behaviour and evidence
 

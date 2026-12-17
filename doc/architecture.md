@@ -1,6 +1,6 @@
 # SDK architecture and backend compatibility
 
-Development version: **0.2.0-dev.1**, aligned with backend **7d07651**. This is a development SDK, not a claim of production liveness or independently verified identity.
+Development version: **0.3.0-dev.1**, aligned with backend **5389fc2**. This is a development SDK, not a claim of production liveness or independently verified identity.
 
 ## Ownership
 
@@ -15,6 +15,10 @@ Development version: **0.2.0-dev.1**, aligned with backend **7d07651**. This is 
 
 The existing `/workflow-sessions/:id` execution routes remain authoritative. `/verifications` and `/customers` management endpoints belong to the dashboard or merchant backend and must not be called using embedded owner/admin credentials.
 
+## Camera assessment
+
+The [camera flow](camera-challenge.md) uses the existing authenticated native transport and current session revision. CameraSequence validates the two issued actions and limits. CaptureProgress selects ordered holds from local movement hints. The native plugin processes upright JPEGs in memory. The SDK sends the batch to the server for assessment and accepts a selected asset only for a consistent, passing v2 response. The ordinary submission remains the only step advancement. Platform hints are advisory.
+
 ## Launch targets and customer continuity
 
 `LuliVerify.launch` accepts exactly one `workflowId` or `releaseId`. Existing release-based callers remain valid. A stable workflow target adopts the latest publication for a **new** session; an existing grant/resume stays pinned to its original release, revision and expiry.
@@ -28,7 +32,7 @@ For repeat merchant customers, authenticate the app user on the merchant server,
 - `testOnly` means all selected verification services are simulated. False can still represent a mixed workflow.
 - Each contract's execution source and submission testOnly govern its own capture/simulation behavior. Provider source takes precedence over contradictory legacy test flags.
 - Ordinary simulated checks omit a scenario override and use the backend's default or workflow-pinned outcome. There is no customer outcome picker.
-- Simulated liveness remains labelled simulation; a photo is never treated as real liveness. Simulated OTP explicitly says no SMS/email is sent. Actual liveness/OTP delivery remains unavailable without a real provider integration.
+- Simulated liveness remains labelled simulation; a photo is never treated as real liveness. Simulated OTP explicitly says no SMS/email is sent. Camera assessments run separately and never promote a simulated result to a live approval.
 - Completion is a technical lifecycle state, not merchant approval. Optional review metadata can show submitted-for-review. The merchant must confirm authoritative results through its server or a signed webhook.
 - SDK models preserve unknown optional metadata and review states without inventing a success interpretation. New mandatory contract shapes still fail explicitly.
 

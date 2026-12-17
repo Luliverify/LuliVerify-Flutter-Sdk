@@ -1,3 +1,9 @@
+## 0.3.0-dev.1
+
+- Add opt-in native camera challenges with on-device movement hints, two server-selected actions and a single ordered upload.
+- Reuse the server-selected selfie, preserve its revision and offer retry or accessible selfie fallback.
+- Add Android and iOS native guidance plugins. Rebuild after upgrading. Existing native launch calls and hosted verification remain compatible.
+
 ## 0.2.0-dev.1 (repository development update)
 
 - Add stable workflow targets while preserving explicit release launches.

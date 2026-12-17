@@ -1,6 +1,6 @@
 name: luliverify_flutter
 description: Flutter SDK for LuliVerify workflows with native verification screens, hosted browser flows, guided capture, and session callbacks.
-version: 0.2.0-dev.1
+version: 0.3.0-dev.1
 repository: https://github.com/Luliverify/LuliVerify-Flutter-Sdk
 issue_tracker: https://github.com/Luliverify/LuliVerify-Flutter-Sdk/issues
 topics:
@@ -20,6 +20,7 @@ dependencies:
     sdk: flutter
   http: ^1.6.0
   http_parser: ^4.1.2
+  image: ^4.9.2
   image_picker: ^1.2.4
   lucide_icons_flutter: ^4.0.1
   app_links: ^7.2.2
@@ -33,6 +34,13 @@ dev_dependencies:
   url_launcher_platform_interface: ^2.3.2
   geolocator_platform_interface: ^4.4.1
 flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.luliverify.flutter
+        pluginClass: LuliGuidancePlugin
+      ios:
+        pluginClass: LuliGuidancePlugin
   assets:
     - assets/fonts/OFL.txt
     - assets/fonts/Inter-OFL.txt

@@ -76,9 +76,18 @@ class LuliVerifyEvidencePicker {
     required LuliVerifyInputContract contract,
     bool camera = false,
     bool testOnlyLiveness = false,
+    bool assessmentFallback = false,
     Future<XFile?> Function()? capture,
   }) async {
-    if (contract.toolType == 'liveness' && !testOnlyLiveness) {
+    final schema = contract.raw['configurationSchema'];
+    final option = schema is Map ? schema['cameraChallenge'] : null;
+    final fallback =
+        assessmentFallback &&
+        camera &&
+        capture != null &&
+        option is Map &&
+        option['value'] == 'assessment';
+    if (contract.toolType == 'liveness' && !testOnlyLiveness && !fallback) {
       throw const LuliVerifyException(
         'provider_required',
         'A provider-supported liveness capture is required.',

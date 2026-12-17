@@ -107,3 +107,7 @@ It never requests background location. Build iOS foreground-only examples with
 or configure the corresponding plugin preprocessor flag for CocoaPods. An OS/device
 location prompt appears only on workflows with coordinates and after the user taps
 the location action. Test physical-device behavior before claiming readiness.
+
+## Try two-action capture
+
+Use the native option with a published Auto or Live workflow that enables camera assessment. After consent, tap **Start camera check**, follow the two prompts and continue with the selected selfie. The ordinary selfie fallback is available throughout capture. See the [device checklist](../doc/camera-challenge.md).
