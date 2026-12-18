@@ -1046,6 +1046,7 @@ class _SessionScreenState extends State<LuliVerifySessionScreen>
               )
             : null,
         assessmentFallback: challenge,
+        assessmentSession: session,
         testOnlyLiveness:
             contract.isSimulated && contract.toolType == 'liveness',
       );

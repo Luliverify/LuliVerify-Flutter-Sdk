@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../features/camera_challenge/challenge.dart';
+import '../features/session/workflow_session.dart';
 import '../core/contracts/input_contract.dart';
 import '../core/errors/luliverify_exception.dart';
 
@@ -77,6 +79,7 @@ class LuliVerifyEvidencePicker {
     bool camera = false,
     bool testOnlyLiveness = false,
     bool assessmentFallback = false,
+    LuliVerifySession? assessmentSession,
     Future<XFile?> Function()? capture,
   }) async {
     final schema = contract.raw['configurationSchema'];
@@ -85,8 +88,13 @@ class LuliVerifyEvidencePicker {
         assessmentFallback &&
         camera &&
         capture != null &&
-        option is Map &&
-        option['value'] == 'assessment';
+        (assessmentSession == null
+            ? option is Map && option['value'] == 'assessment'
+            : identical(
+                    assessmentSession.contracts[contract.stepId],
+                    contract,
+                  ) &&
+                  offersChallenge(assessmentSession, contract.stepId));
     if (contract.toolType == 'liveness' && !testOnlyLiveness && !fallback) {
       throw const LuliVerifyException(
         'provider_required',

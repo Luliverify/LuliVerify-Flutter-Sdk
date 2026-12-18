@@ -7,6 +7,14 @@ bool offersChallenge(LuliVerifySession session, String stepId) {
   final step = session.contracts[stepId];
   final schema = step?.raw['configurationSchema'];
   final option = schema is Map ? schema['cameraChallenge'] : null;
+  final active = jsonList(session.raw['availableSubTools'])
+      .whereType<Map>()
+      .where((item) => item['id'] == stepId)
+      .firstOrNull;
+  final config = active?['configuration'];
+  final enabled = config is Map && config.containsKey('cameraChallenge')
+      ? config['cameraChallenge'] == 'assessment'
+      : option is Map && option['value'] == 'assessment';
   return session.availableStepIds.contains(stepId) &&
       const {'auto', 'live'}.contains(session.metadata.executionMode) &&
       const {
@@ -15,8 +23,7 @@ bool offersChallenge(LuliVerifySession session, String stepId) {
         'passport_face',
         'liveness',
       }.contains(step?.toolType) &&
-      option is Map &&
-      option['value'] == 'assessment' &&
+      enabled &&
       step!.uploads['enabled'] == true &&
       jsonList(step.uploads['slots']).contains('selfie');
 }

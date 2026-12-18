@@ -49,6 +49,52 @@ Map<String, dynamic> fixture({String mode = 'auto', bool enabled = true}) {
 }
 
 void main() {
+  test('mirrored arrows guide the opposite screen side without changing detector coordinates', () {
+    expect(mirroredCameraPrompt(classifyHint([-28, null, null, null]), 1), (
+      'Turn toward the right arrow',
+      Icons.arrow_forward_rounded,
+    ));
+    expect(mirroredCameraPrompt(classifyHint([28, null, null, null]), 3), (
+      'Turn toward the left arrow',
+      Icons.arrow_back_rounded,
+    ));
+    expect(mirroredCameraPrompt(Motion.smile, 1).$1, 'Smile and hold');
+    expect(mirroredCameraPrompt(Motion.blink, 3).$1, contains('both eyes'));
+    expect(
+      mirroredCameraPrompt(Motion.neutral, 2).$1,
+      'Face forward and relax',
+    );
+  });
+  test(
+    'fixed Liveness reads active configuration without a builder toggle',
+    () async {
+      final json = fixture(enabled: false);
+      for (final step in [
+        json['data']['currentStep'],
+        json['data']['availableSubTools'][0],
+      ]) {
+        step['configuration'] = {'cameraChallenge': 'assessment'};
+      }
+      final session = LuliVerifySession.fromResponse(json);
+      expect(offersChallenge(session, 'liveness'), isTrue);
+      expect(
+        await LuliVerifyEvidencePicker().pick(
+          contract: session.contracts['liveness']!,
+          camera: true,
+          assessmentFallback: true,
+          assessmentSession: session,
+          capture: () async => null,
+        ),
+        isNull,
+      );
+      json['data']['executionMode'] = 'test';
+      expect(
+        offersChallenge(LuliVerifySession.fromResponse(json), 'liveness'),
+        isFalse,
+      );
+    },
+  );
+
   test('Auto can contain simulated checks. Explicit Test and unconfigured steps keep old paths', () {
     for (final mode in ['auto', 'live', 'test', 'unknown']) {
       for (final enabled in [true, false]) {

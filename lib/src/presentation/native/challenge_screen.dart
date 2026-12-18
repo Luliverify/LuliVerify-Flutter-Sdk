@@ -15,6 +15,26 @@ enum CaptureExit { selfie, refresh, retry }
 
 typedef ChallengeResult = ({String? asset, CaptureExit? exit});
 
+/// Motions are in upload coordinates. Reverse horizontal cues only for display.
+(String, IconData) mirroredCameraPrompt(Motion? motion, int stage) =>
+    switch (motion) {
+      Motion.right => ('Turn toward the left arrow', Icons.arrow_back_rounded),
+      Motion.left => (
+        'Turn toward the right arrow',
+        Icons.arrow_forward_rounded,
+      ),
+      Motion.blink => (
+        'Close both eyes slowly, then open them',
+        Icons.visibility_off_outlined,
+      ),
+      Motion.smile => ('Smile and hold', Icons.sentiment_satisfied_alt),
+      Motion.neutral => (
+        stage == 0 ? 'Look straight ahead' : 'Face forward and relax',
+        Icons.center_focus_strong,
+      ),
+      null => ('Preparing camera…', Icons.camera_front_outlined),
+    };
+
 class ChallengeScreen extends StatefulWidget {
   const ChallengeScreen({
     super.key,
@@ -250,25 +270,10 @@ class _ChallengeState extends State<ChallengeScreen>
     final camera = _camera;
     final color = Theme.of(context).colorScheme.primary;
     final stage = progress?.stage ?? 0;
-    final (text, icon) = switch (progress == null || progress.complete
-        ? null
-        : progress.current) {
-      Motion.left => ('Turn toward the left arrow', Icons.arrow_back_rounded),
-      Motion.right => (
-        'Turn toward the right arrow',
-        Icons.arrow_forward_rounded,
-      ),
-      Motion.blink => (
-        'Close both eyes slowly, then open them',
-        Icons.visibility_off_outlined,
-      ),
-      Motion.smile => ('Smile and hold', Icons.sentiment_satisfied_alt),
-      Motion.neutral => (
-        stage == 0 ? 'Look straight ahead' : 'Face forward and relax',
-        Icons.center_focus_strong,
-      ),
-      null => ('Preparing camera…', Icons.camera_front_outlined),
-    };
+    final (text, icon) = mirroredCameraPrompt(
+      progress == null || progress.complete ? null : progress.current,
+      stage,
+    );
     return PopScope(
       canPop: !_sending,
       child: Scaffold(
@@ -324,10 +329,8 @@ class _ChallengeState extends State<ChallengeScreen>
                                         width:
                                             camera!.value.previewSize!.height,
                                         height: camera.value.previewSize!.width,
-                                        child: Transform.flip(
-                                          flipX: true,
-                                          child: CameraPreview(camera),
-                                        ),
+                                        // The front-camera preview is already mirrored.
+                                        child: CameraPreview(camera),
                                       ),
                                     )
                                   : const ColoredBox(color: Colors.black12),
@@ -351,6 +354,7 @@ class _ChallengeState extends State<ChallengeScreen>
                       child: Icon(
                         icon,
                         key: ValueKey(icon),
+                        textDirection: TextDirection.ltr,
                         color: color,
                         size: 42,
                       ),

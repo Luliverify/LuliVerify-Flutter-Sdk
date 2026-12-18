@@ -1,5 +1,7 @@
 ## 0.3.0-dev.1
 
+- Mirror the front camera preview and directional guidance while preserving unmirrored detection and uploads. Read automatic Liveness assessments from active step configuration.
+
 - Add opt-in native camera challenges with on-device movement hints, two server-selected actions and a single ordered upload.
 - Reuse the server-selected selfie, preserve its revision and offer retry or accessible selfie fallback.
 - Add Android and iOS native guidance plugins. Rebuild after upgrading. Existing native launch calls and hosted verification remain compatible.

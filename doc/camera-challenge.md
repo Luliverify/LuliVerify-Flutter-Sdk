@@ -4,7 +4,7 @@ The SDK requests a two-action assessment for an opted-in selfie step in an Auto 
 
 ## Enable it
 
-1. Use an updated backend with multi-action support. Publish a Liveness, NIN with selfie (including the legacy alias) or Passport with face match step with `configuration.cameraChallenge` set to `"assessment"`.
+1. Use an updated backend with multi-action support. New Liveness releases include the assessment automatically. For NIN with selfie (including the legacy alias) or Passport with face match, publish with `configuration.cameraChallenge` set to `"assessment"`.
 2. Allow the app to use the front camera. Keep the iOS camera usage description and Android camera permission. No microphone permission is used by this feature. Use a full native rebuild after upgrading. Hot reload cannot register the new plugin.
 3. Start a new native verification against that publication. After consent, select **Start camera check**. Use a physical device in portrait orientation.
 
@@ -12,7 +12,9 @@ Explicit Test sessions and steps without the option keep their existing behaviou
 
 ## Customer flow
 
-Keep the face inside the guide. The server selects two distinct actions from turning left, turning right, blinking and smiling. Follow the arrow on the unmirrored preview, hold each movement briefly, and return to a neutral expression between movements and at the end. For the blink prompt, close both eyes slowly and reopen them.
+Keep the face inside the guide. The server selects two distinct actions from turning left, turning right, blinking and smiling. Follow the arrow on the mirrored preview, hold each movement briefly, and return to a neutral expression between movements and at the end. For the blink prompt, close both eyes slowly and reopen them.
+
+Only the preview is mirrored. A server left turn displays a right arrow and a right turn displays a left arrow. Detection and upload share the same upright, unmirrored JPEGs. On both platforms, test both directions with a real front camera and check that the prompt advances when following the arrow.
 
 Android uses the bundled ML Kit face detection library for local prompts. iOS uses Vision and Core Image. Neither client estimates identity or assigns a verification outcome. Frame conversion and JPEG compression run off the UI isolate. There is no audio, video file, or persistent streaming connection. The SDK sends selected camera frames to LuliVerify. Include this processing in your user notice.
 
